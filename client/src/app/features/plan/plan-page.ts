@@ -8,14 +8,14 @@ import {
   isSameDay,
   monthGrid,
   startOfMonth,
-  toDateKey
+  toDateKey,
 } from '../../shared/calendar';
 
 @Component({
   selector: 'app-plan-page',
   imports: [FormsModule],
   templateUrl: './plan-page.html',
-  styleUrl: './plan-page.scss'
+  styleUrl: './plan-page.scss',
 })
 export class PlanPage implements OnInit {
   private readonly planService = inject(PlanService);
@@ -42,7 +42,9 @@ export class PlanPage implements OnInit {
   protected readonly weeks = computed(() => monthGrid(this.month()));
   protected readonly monthTitle = computed(() => formatMonthTitle(this.month()));
   protected readonly selectedTitle = computed(() => formatLongDate(this.selectedDate()));
-  protected readonly selectedEntries = computed(() => this.entriesByDate()[toDateKey(this.selectedDate())] ?? []);
+  protected readonly selectedEntries = computed(
+    () => this.entriesByDate()[toDateKey(this.selectedDate())] ?? [],
+  );
 
   ngOnInit(): void {
     this.load();

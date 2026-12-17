@@ -4,13 +4,19 @@ import { Observable } from 'rxjs';
 import { StudySession } from '../../models';
 import { BookService } from '../../services/book.service';
 import { StudySessionService } from '../../services/study-session.service';
-import { durationSeconds, formatClock, formatDateTime, formatDuration, startOfToday } from '../../shared/time';
+import {
+  durationSeconds,
+  formatClock,
+  formatDateTime,
+  formatDuration,
+  startOfToday,
+} from '../../shared/time';
 
 @Component({
   selector: 'app-timer-page',
   imports: [FormsModule],
   templateUrl: './timer-page.html',
-  styleUrl: './timer-page.scss'
+  styleUrl: './timer-page.scss',
 })
 export class TimerPage {
   private readonly sessionService = inject(StudySessionService);
@@ -26,12 +32,17 @@ export class TimerPage {
   protected readonly elapsedSeconds = this.sessionService.elapsedSeconds;
 
   // Сколько времени пользователь занимался сегодня и за всё время.
-  protected readonly todaySeconds = computed(() => this.sessionService.totalSeconds(startOfToday()));
+  protected readonly todaySeconds = computed(() =>
+    this.sessionService.totalSeconds(startOfToday()),
+  );
   protected readonly totalSeconds = computed(() => this.sessionService.totalSeconds(0));
 
   protected start(): void {
     const note = this.note().trim();
-    this.run(() => this.sessionService.start(note || null), () => this.note.set(''));
+    this.run(
+      () => this.sessionService.start(note || null),
+      () => this.note.set(''),
+    );
   }
 
   protected finish(): void {
@@ -59,7 +70,7 @@ export class TimerPage {
         this.pending.set(false);
         onSuccess();
       },
-      error: () => this.pending.set(false)
+      error: () => this.pending.set(false),
     });
   }
 

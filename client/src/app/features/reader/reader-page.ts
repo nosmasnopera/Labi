@@ -10,7 +10,7 @@ import { formatClock } from '../../shared/time';
   selector: 'app-reader-page',
   imports: [RouterLink],
   templateUrl: './reader-page.html',
-  styleUrl: './reader-page.scss'
+  styleUrl: './reader-page.scss',
 })
 export class ReaderPage implements OnInit, OnDestroy {
   private readonly route = inject(ActivatedRoute);

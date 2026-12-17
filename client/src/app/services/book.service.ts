@@ -11,7 +11,6 @@ export const BOOK_EXTENSIONS = ['.pdf', '.epub', '.fb2', '.djvu', '.txt'];
 // Какие форматы открываются для чтения прямо в приложении.
 export const READABLE_EXTENSIONS = ['.pdf', '.txt'];
 
-
 // Максимальный размер файла — 20 МБ.
 export const MAX_BOOK_SIZE = 20 * 1024 * 1024;
 
@@ -31,9 +30,24 @@ export class BookService {
   readonly books = this.state.asReadonly();
 
   constructor() {
-    this.addDemoBook('Мастер и Маргарита', 'М. А. Булгаков', 'master-i-margarita.txt', 'text/plain');
-    this.addDemoBook('Конституционное право', 'Е. И. Козлова', 'konstitutsionnoe-pravo.pdf', 'application/pdf');
-    this.addDemoBook('Основы экономики', 'П. Самуэльсон', 'osnovy-ekonomiki.epub', 'application/epub+zip');
+    this.addDemoBook(
+      'Мастер и Маргарита',
+      'М. А. Булгаков',
+      'master-i-margarita.txt',
+      'text/plain',
+    );
+    this.addDemoBook(
+      'Конституционное право',
+      'Е. И. Козлова',
+      'konstitutsionnoe-pravo.pdf',
+      'application/pdf',
+    );
+    this.addDemoBook(
+      'Основы экономики',
+      'П. Самуэльсон',
+      'osnovy-ekonomiki.epub',
+      'application/epub+zip',
+    );
   }
 
   // Загрузить книгу: сохранить файл и сведения о нём.
@@ -45,7 +59,7 @@ export class BookService {
       fileName: file.name,
       contentType: file.type || 'application/octet-stream',
       size: file.size,
-      uploadedAt: new Date().toISOString()
+      uploadedAt: new Date().toISOString(),
     };
     this.files.set(book.id, file);
     this.state.update((books) => [book, ...books]);
@@ -80,7 +94,7 @@ export class BookService {
       fileName,
       contentType,
       size: 1024,
-      uploadedAt: new Date().toISOString()
+      uploadedAt: new Date().toISOString(),
     };
     this.files.set(book.id, new Blob([`Содержимое книги «${title}»`], { type: contentType }));
     this.state.update((books) => [...books, book]);
@@ -88,7 +102,15 @@ export class BookService {
 }
 
 // Проверяет данные формы перед загрузкой. Возвращает ошибки по полям: пустой объект, если всё верно.
-export function validateBook({ title, author, file }: { title: string; author: string; file: File | null }): FieldErrors {
+export function validateBook({
+  title,
+  author,
+  file,
+}: {
+  title: string;
+  author: string;
+  file: File | null;
+}): FieldErrors {
   const errors: FieldErrors = {};
   const titleValue = title.trim();
   const authorValue = author.trim();

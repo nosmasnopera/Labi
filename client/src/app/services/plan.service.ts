@@ -38,7 +38,7 @@ export class PlanService {
 
   private save(): void {
     const others = restore(this.storageKey).filter(
-      (entry) => !this.state().some((shown) => shown.id === entry.id)
+      (entry) => !this.state().some((shown) => shown.id === entry.id),
     );
     localStorage.setItem(this.storageKey, JSON.stringify([...others, ...this.state()]));
   }

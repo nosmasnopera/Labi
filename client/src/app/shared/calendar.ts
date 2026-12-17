@@ -25,9 +25,10 @@ export function monthGrid(month: Date): Date[][] {
   const weeks = Math.ceil((offset + daysInMonth) / 7);
 
   return Array.from({ length: weeks }, (_, week) =>
-    Array.from({ length: 7 }, (_, day) =>
-      new Date(month.getFullYear(), month.getMonth(), 1 - offset + week * 7 + day)
-    )
+    Array.from(
+      { length: 7 },
+      (_, day) => new Date(month.getFullYear(), month.getMonth(), 1 - offset + week * 7 + day),
+    ),
   );
 }
 

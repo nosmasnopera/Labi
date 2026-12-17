@@ -56,7 +56,7 @@ describe('StudySessionService', () => {
       note: null,
       bookId: null,
       startedAt: new Date().toISOString(),
-      endedAt: null
+      endedAt: null,
     };
     localStorage.setItem(storageKey, JSON.stringify([session]));
 

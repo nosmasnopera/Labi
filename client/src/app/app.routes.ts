@@ -10,5 +10,5 @@ export const routes: Routes = [
   { path: 'library', component: LibraryPage },
   // Читалка открывается поверх остального приложения.
   { path: 'library/:id/read', component: ReaderPage },
-  { path: 'plan', component: PlanPage }
+  { path: 'plan', component: PlanPage },
 ];

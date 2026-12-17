@@ -30,7 +30,11 @@ describe('BookService', () => {
 
 describe('validateBook', () => {
   it('returns no errors for correct input', () => {
-    const errors = validateBook({ title: 'Учебник', author: 'Иванов', file: new File(['abc'], 'book.pdf') });
+    const errors = validateBook({
+      title: 'Учебник',
+      author: 'Иванов',
+      file: new File(['abc'], 'book.pdf'),
+    });
 
     expect(errors).toEqual({});
   });
@@ -42,7 +46,11 @@ describe('validateBook', () => {
   });
 
   it('rejects an unsupported file type', () => {
-    const errors = validateBook({ title: 'Учебник', author: 'Иванов', file: new File(['abc'], 'book.exe') });
+    const errors = validateBook({
+      title: 'Учебник',
+      author: 'Иванов',
+      file: new File(['abc'], 'book.exe'),
+    });
 
     expect(errors['file']).toContain('Поддерживаются файлы');
   });

@@ -17,7 +17,9 @@ export class StudySessionService {
   // Все занятия — только для чтения.
   readonly sessions = this.state.asReadonly();
   // Незавершённое занятие. Одновременно может идти только одно.
-  readonly activeSession = computed(() => this.state().find((session) => session.endedAt === null) ?? null);
+  readonly activeSession = computed(
+    () => this.state().find((session) => session.endedAt === null) ?? null,
+  );
   // Сколько секунд идёт текущее занятие.
   readonly elapsedSeconds = computed(() => {
     const active = this.activeSession();
@@ -41,7 +43,7 @@ export class StudySessionService {
       note,
       bookId,
       startedAt: new Date().toISOString(),
-      endedAt: null
+      endedAt: null,
     };
     this.state.update((sessions) => [session, ...sessions]);
     this.save();
@@ -52,7 +54,7 @@ export class StudySessionService {
   finish(id: number): Observable<StudySession> {
     const now = new Date().toISOString();
     this.state.update((sessions) =>
-      sessions.map((session) => (session.id === id ? { ...session, endedAt: now } : session))
+      sessions.map((session) => (session.id === id ? { ...session, endedAt: now } : session)),
     );
     this.save();
     return respond(this.state().find((session) => session.id === id)!);
@@ -68,7 +70,9 @@ export class StudySessionService {
   // Убирает из истории ссылку на удалённую книгу.
   forgetBook(bookId: number): void {
     this.state.update((sessions) =>
-      sessions.map((session) => (session.bookId === bookId ? { ...session, bookId: null } : session))
+      sessions.map((session) =>
+        session.bookId === bookId ? { ...session, bookId: null } : session,
+      ),
     );
     this.save();
   }

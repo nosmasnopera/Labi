@@ -37,13 +37,18 @@
       <div class="field field--wide">
         <span class="field__label">Файл книги</span>
         <label class="file-picker">
-          <input class="file-picker__input" type="file" [accept]="acceptedTypes" (change)="onFileSelected($event)" />
+          <input
+            class="file-picker__input"
+            type="file"
+            [accept]="acceptedTypes"
+            (change)="onFileSelected($event)"
+          />
           <span class="button button--outline">Выбрать файл</span>
           <span class="file-picker__name">{{ fileName() }}</span>
         </label>
         <span class="field__hint">
-          Поддерживаются файлы {{ supportedTypes }} размером до 20 МБ. Книги в PDF и TXT можно читать прямо
-          в приложении.
+          Поддерживаются файлы {{ supportedTypes }} размером до 20 МБ. Книги в PDF и TXT можно
+          читать прямо в приложении.
         </span>
         @if (errors()['file']; as error) {
           <span class="field__error">{{ error }}</span>
@@ -51,7 +56,9 @@
       </div>
 
       <div class="field field--wide submit-row">
-        <button class="button button--primary" type="submit" [disabled]="pending()">Загрузить</button>
+        <button class="button button--primary" type="submit" [disabled]="pending()">
+          Загрузить
+        </button>
       </div>
     </div>
   </form>
@@ -68,15 +75,25 @@
           <div class="list__main">
             <span class="list__title">{{ book.title }}</span>
             <span class="list__meta">
-              {{ book.author }} · {{ formatFileSize(book.size) }} · {{ formatDateTime(book.uploadedAt) }}
+              {{ book.author }} · {{ formatFileSize(book.size) }} ·
+              {{ formatDateTime(book.uploadedAt) }}
             </span>
           </div>
           <div class="actions">
             @if (isReadable(book)) {
-              <button type="button" class="button button--primary" (click)="read(book)">Читать</button>
+              <button type="button" class="button button--primary" (click)="read(book)">
+                Читать
+              </button>
             }
-            <button type="button" class="button button--outline" (click)="download(book)">Скачать</button>
-            <button type="button" class="button button--ghost" (click)="remove(book)" [disabled]="pending()">
+            <button type="button" class="button button--outline" (click)="download(book)">
+              Скачать
+            </button>
+            <button
+              type="button"
+              class="button button--ghost"
+              (click)="remove(book)"
+              [disabled]="pending()"
+            >
               Удалить
             </button>
           </div>

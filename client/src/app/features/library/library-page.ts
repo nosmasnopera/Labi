@@ -2,14 +2,20 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { Book, BookUpload } from '../../models';
-import { BOOK_EXTENSIONS, BookService, FieldErrors, isReadable, validateBook } from '../../services/book.service';
+import {
+  BOOK_EXTENSIONS,
+  BookService,
+  FieldErrors,
+  isReadable,
+  validateBook,
+} from '../../services/book.service';
 import { formatDateTime, formatFileSize } from '../../shared/time';
 
 @Component({
   selector: 'app-library-page',
   imports: [FormsModule],
   templateUrl: './library-page.html',
-  styleUrl: './library-page.scss'
+  styleUrl: './library-page.scss',
 })
 export class LibraryPage {
   private readonly bookService = inject(BookService);
@@ -45,7 +51,11 @@ export class LibraryPage {
     if (Object.keys(errors).length > 0) return;
 
     this.pending.set(true);
-    const book: BookUpload = { title: input.title.trim(), author: input.author.trim(), file: input.file! };
+    const book: BookUpload = {
+      title: input.title.trim(),
+      author: input.author.trim(),
+      file: input.file!,
+    };
     this.bookService.upload(book).subscribe({
       next: () => {
         this.pending.set(false);
@@ -53,7 +63,7 @@ export class LibraryPage {
         this.author.set('');
         this.file.set(null);
       },
-      error: () => this.pending.set(false)
+      error: () => this.pending.set(false),
     });
   }
 
