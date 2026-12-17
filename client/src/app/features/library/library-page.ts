@@ -1,0 +1,68 @@
+import { Component, computed, inject, signal } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { Book, BookUpload } from '../../models';
+import { BOOK_EXTENSIONS, BookService, FieldErrors, validateBook } from '../../services/book.service';
+import { formatDateTime, formatFileSize } from '../../shared/time';
+
+@Component({
+  selector: 'app-library-page',
+  imports: [FormsModule],
+  templateUrl: './library-page.html',
+  styleUrl: './library-page.scss'
+})
+export class LibraryPage {
+  private readonly bookService = inject(BookService);
+
+  protected readonly books = this.bookService.books;
+  // Поддерживаемые типы файлов для окна выбора файла.
+  protected readonly acceptedTypes = BOOK_EXTENSIONS.join(',');
+  // Те же типы для текста подсказки.
+  protected readonly supportedTypes = BOOK_EXTENSIONS.join(', ');
+
+  // Поля формы загрузки.
+  protected readonly title = signal('');
+  protected readonly author = signal('');
+  protected readonly file = signal<File | null>(null);
+  protected readonly fileName = computed(() => this.file()?.name ?? 'Файл не выбран');
+  // Ошибки формы: имя поля → текст ошибки.
+  protected readonly errors = signal<FieldErrors>({});
+  // Уходит ли запрос к хранилищу прямо сейчас. Пока он идёт, кнопки заблокированы.
+  protected readonly pending = signal(false);
+
+  protected onFileSelected(event: Event): void {
+    this.file.set((event.target as HTMLInputElement).files?.[0] ?? null);
+  }
+
+  protected upload(): void {
+    const input = { title: this.title(), author: this.author(), file: this.file() };
+    const errors = validateBook(input);
+    this.errors.set(errors);
+    if (Object.keys(errors).length > 0) return;
+
+    this.pending.set(true);
+    const book: BookUpload = { title: input.title.trim(), author: input.author.trim(), file: input.file! };
+    this.bookService.upload(book).subscribe({
+      next: () => {
+        this.pending.set(false);
+        this.title.set('');
+        this.author.set('');
+        this.file.set(null);
+      },
+      error: () => this.pending.set(false)
+    });
+  }
+
+  protected download(book: Book): void {
+    this.bookService.download(book);
+  }
+
+  protected remove(book: Book): void {
+    if (confirm(`Удалить книгу «${book.title}»?`)) {
+      this.pending.set(true);
+      this.bookService.remove(book.id).subscribe(() => this.pending.set(false));
+    }
+  }
+
+  protected readonly formatDateTime = formatDateTime;
+  protected readonly formatFileSize = formatFileSize;
+}

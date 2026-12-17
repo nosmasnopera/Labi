@@ -1,0 +1,81 @@
+<section class="card">
+  <h2 class="card__title">Загрузить книгу</h2>
+  <form (ngSubmit)="upload()">
+    <div class="upload-form">
+      <div class="field">
+        <label class="field__label" for="title">Название</label>
+        <input
+          id="title"
+          name="title"
+          class="input"
+          type="text"
+          [(ngModel)]="title"
+          maxlength="200"
+          [class.input--invalid]="errors()['title']"
+        />
+        @if (errors()['title']; as error) {
+          <span class="field__error">{{ error }}</span>
+        }
+      </div>
+
+      <div class="field">
+        <label class="field__label" for="author">Автор</label>
+        <input
+          id="author"
+          name="author"
+          class="input"
+          type="text"
+          [(ngModel)]="author"
+          maxlength="200"
+          [class.input--invalid]="errors()['author']"
+        />
+        @if (errors()['author']; as error) {
+          <span class="field__error">{{ error }}</span>
+        }
+      </div>
+
+      <div class="field field--wide">
+        <span class="field__label">Файл книги</span>
+        <label class="file-picker">
+          <input class="file-picker__input" type="file" [accept]="acceptedTypes" (change)="onFileSelected($event)" />
+          <span class="button button--outline">Выбрать файл</span>
+          <span class="file-picker__name">{{ fileName() }}</span>
+        </label>
+        <span class="field__hint">Поддерживаются файлы {{ supportedTypes }} размером до 20 МБ.</span>
+        @if (errors()['file']; as error) {
+          <span class="field__error">{{ error }}</span>
+        }
+      </div>
+
+      <div class="field field--wide submit-row">
+        <button class="button button--primary" type="submit" [disabled]="pending()">Загрузить</button>
+      </div>
+    </div>
+  </form>
+</section>
+
+<section class="card">
+  <h2 class="card__title">Мои книги</h2>
+  @if (books().length === 0) {
+    <p class="empty">Вы ещё не загружали книги.</p>
+  } @else {
+    <ul class="list">
+      @for (book of books(); track book.id) {
+        <li class="list__item">
+          <div class="list__main">
+            <span class="list__title">{{ book.title }}</span>
+            <span class="list__meta">
+              {{ book.author }} · {{ formatFileSize(book.size) }} · {{ formatDateTime(book.uploadedAt) }}
+            </span>
+          </div>
+          <div class="actions">
+            <button type="button" class="button button--outline" (click)="download(book)">Скачать</button>
+            <button type="button" class="button button--ghost" (click)="remove(book)" [disabled]="pending()">
+              Удалить
+            </button>
+          </div>
+        </li>
+      }
+    </ul>
+  }
+</section>

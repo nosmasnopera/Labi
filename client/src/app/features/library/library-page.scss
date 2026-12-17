@@ -1,0 +1,54 @@
+.upload-form {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0 16px;
+  align-items: start;
+}
+
+.field--wide,
+.submit-row {
+  grid-column: 1 / -1;
+}
+
+.file-picker {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+// Само поле выбора файла скрыто: вместо него показывается кнопка.
+.file-picker__input {
+  display: none;
+}
+
+.file-picker__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--muted);
+}
+
+.submit-row {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.actions {
+  display: flex;
+  flex-shrink: 0;
+  gap: 4px;
+}
+
+@media (max-width: 620px) {
+  .upload-form {
+    grid-template-columns: 1fr;
+  }
+
+  .list__item {
+    flex-wrap: wrap;
+  }
+
+  .actions {
+    width: 100%;
+  }
+}
