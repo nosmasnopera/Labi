@@ -1,9 +1,9 @@
 using StudyTracker.Api.Application;
 using StudyTracker.Api.Domain;
 
-namespace StudyTracker.Api.Infrastructure;
+namespace StudyTracker.Api.Tests.Fakes;
 
-/// <summary>Заглушка хранилища книг: данные держатся в памяти приложения.</summary>
+/// <summary>Хранилище книг в памяти — заменяет базу данных в тестах.</summary>
 public class InMemoryBookRepository(InMemoryStore store) : IBookRepository
 {
     public Task<PagedResult<Book>> GetPageAsync(PagedQuery query, CancellationToken cancellationToken)
