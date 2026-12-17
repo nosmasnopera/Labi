@@ -18,7 +18,11 @@ public class StudySessionsControllerTests
     private StudySessionsController CreateController()
     {
         return new StudySessionsController(
-            new StudySessionService(new InMemoryStudySessionRepository(store), new InMemoryBookRepository(store), clock));
+            new StudySessionService(
+                new InMemoryStudySessionRepository(store),
+                new InMemoryBookRepository(store),
+                clock,
+                new FakeCurrentUser(1)));
     }
 
     // Начинает занятие и возвращает его из ответа контроллера.

@@ -1,4 +1,4 @@
-import { formatClock, formatDuration, formatFileSize } from './time';
+import { formatClock, formatDate, formatDuration, formatFileSize } from './time';
 
 describe('time', () => {
   it('formats seconds as a clock', () => {
@@ -11,6 +11,10 @@ describe('time', () => {
     expect(formatDuration(3600)).toBe('1 ч');
     expect(formatDuration(2700)).toBe('45 мин');
     expect(formatDuration(20)).toBe('меньше минуты');
+  });
+
+  it('formats a date without the time', () => {
+    expect(formatDate('2026-12-17T10:00:00.000Z')).toBe('17 декабря 2026 г.');
   });
 
   it('formats a file size', () => {

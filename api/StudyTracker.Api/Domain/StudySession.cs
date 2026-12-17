@@ -10,6 +10,8 @@ public class StudySession
 
     public int Id { get; set; }
 
+    /// <summary>Кому принадлежит запись.</summary>
+    public int UserId { get; set; }
     /// <summary>Что изучали. Поле необязательное.</summary>
     public string? Note { get; set; }
 

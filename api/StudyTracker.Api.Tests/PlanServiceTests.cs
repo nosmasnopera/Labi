@@ -9,7 +9,8 @@ public class PlanServiceTests
 {
     private readonly InMemoryStore store = new();
 
-    private PlanService CreateService() => new(new InMemoryPlanRepository(store));
+    private PlanService CreateService(int userId = 1) =>
+        new(new InMemoryPlanRepository(store), new FakeCurrentUser(userId));
 
     private static readonly DateOnly December = new(2026, 12, 1);
 
@@ -22,6 +23,26 @@ public class PlanServiceTests
 
         Assert.Equal(new DateOnly(2026, 12, 17), entry.Date);
         Assert.Equal("Глава 3", entry.Text);
+    }
+
+    [Fact]
+    public async Task Create_SavesOwnerOfEntry()
+    {
+        var service = CreateService();
+
+        await service.CreateAsync(new CreatePlanEntryRequest(December, "Глава 3"), CancellationToken.None);
+
+        Assert.Equal(1, Assert.Single(store.PlanEntries).UserId);
+    }
+
+    [Fact]
+    public async Task Update_EntryOfAnotherUser_ThrowsNotFound()
+    {
+        var service = CreateService();
+        var entry = await service.CreateAsync(new CreatePlanEntryRequest(December, "Глава 3"), CancellationToken.None);
+
+        await Assert.ThrowsAsync<NotFoundException>(
+            () => CreateService(userId: 2).UpdateAsync(entry.Id, "Новый текст", CancellationToken.None));
     }
 
     [Fact]

@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using StudyTracker.Api.Application;
+using StudyTracker.Api.Domain;
 using StudyTracker.Api.Tests.Fakes;
 
 namespace StudyTracker.Api.Tests;
@@ -19,17 +20,21 @@ public class ApiTests : IDisposable
     private readonly WebApplicationFactory<Program> factory = new WebApplicationFactory<Program>()
         .WithWebHostBuilder(builder =>
         {
-            // Строка подключения нужна приложению при запуске, но в тестах база данных не используется.
+            // Строка подключения и ключ токенов нужны приложению при запуске,
+            // но в тестах база данных не используется.
             builder.UseSetting("ConnectionStrings:StudyTracker", "Host=localhost");
+            builder.UseSetting("Jwt:Key", "Ключ для подписи токенов в тестах: не короче 32 символов");
             builder.ConfigureTestServices(services =>
             {
                 services.RemoveAll<IStudySessionRepository>();
                 services.RemoveAll<IBookRepository>();
                 services.RemoveAll<IPlanRepository>();
+                services.RemoveAll<IUserRepository>();
                 services.AddSingleton(InMemoryStore.WithDemoData(DateTime.UtcNow));
                 services.AddSingleton<IStudySessionRepository, InMemoryStudySessionRepository>();
                 services.AddSingleton<IBookRepository, InMemoryBookRepository>();
                 services.AddSingleton<IPlanRepository, InMemoryPlanRepository>();
+                services.AddSingleton<IUserRepository, InMemoryUserRepository>();
             });
         });
     private readonly HttpClient client;
@@ -37,6 +42,10 @@ public class ApiTests : IDisposable
     public ApiTests()
     {
         client = factory.CreateClient();
+        // Запросы выполняются от имени пользователя demo — так же, как после входа в приложении.
+        var demo = factory.Services.GetRequiredService<InMemoryStore>().Users[0];
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue(
+            "Bearer", factory.Services.GetRequiredService<ITokenService>().Create(demo));
     }
 
     public void Dispose() => factory.Dispose();
@@ -69,6 +78,19 @@ public class ApiTests : IDisposable
         var second = await client.PostAsJsonAsync("/api/sessions", new { });
 
         Assert.Equal(HttpStatusCode.Conflict, second.StatusCode);
+    }
+
+    [Fact]
+    public async Task Sessions_ActiveSession_IsSeparateForEachUser()
+    {
+        var started = await client.PostAsJsonAsync("/api/sessions", new { note = "Математика" });
+        Assert.Equal(HttpStatusCode.Created, started.StatusCode);
+        var other = await RegisterClientAsync("oleg");
+
+        // У другого пользователя нет незавершённого занятия — он может начать своё.
+        var alsoStarted = await other.PostAsJsonAsync("/api/sessions", new { note = "Физика" });
+
+        Assert.Equal(HttpStatusCode.Created, alsoStarted.StatusCode);
     }
 
     [Fact]
@@ -177,6 +199,155 @@ public class ApiTests : IDisposable
         var response = await client.GetAsync("/api/plan?from=2026-12-31&to=2026-12-01");
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Protected_WithoutToken_Returns401()
+    {
+        using var anonymous = factory.CreateClient();
+
+        var response = await anonymous.GetAsync("/api/sessions/active");
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Protected_WithInvalidToken_Returns401()
+    {
+        using var anonymous = factory.CreateClient();
+        anonymous.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", "не-токен");
+
+        var response = await anonymous.GetAsync("/api/books");
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Login_ReturnsTokenAndUser()
+    {
+        using var anonymous = factory.CreateClient();
+
+        var response = await anonymous.PostAsJsonAsync("/api/auth/login", new { login = "Demo", password = "demo123" });
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var body = await ReadJsonAsync(response);
+        Assert.False(string.IsNullOrEmpty(body.GetProperty("token").GetString()));
+        Assert.Equal("demo", body.GetProperty("user").GetProperty("login").GetString());
+        Assert.Equal("user", body.GetProperty("user").GetProperty("role").GetString());
+    }
+
+    [Fact]
+    public async Task Login_WithWrongPassword_Returns401()
+    {
+        using var anonymous = factory.CreateClient();
+
+        var response = await anonymous.PostAsJsonAsync("/api/auth/login", new { login = "demo", password = "неверный" });
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+        Assert.Equal("Неверный логин или пароль", (await ReadJsonAsync(response)).GetProperty("title").GetString());
+    }
+
+    [Fact]
+    public async Task Login_WithUnknownLogin_Returns401()
+    {
+        using var anonymous = factory.CreateClient();
+
+        var response = await anonymous.PostAsJsonAsync("/api/auth/login", new { login = "никто", password = "demo123" });
+
+        // Ответ такой же, как при неверном пароле: по ответу нельзя узнать, какие логины существуют.
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+        Assert.Equal("Неверный логин или пароль", (await ReadJsonAsync(response)).GetProperty("title").GetString());
+    }
+
+    [Fact]
+    public async Task Register_ReturnsTokenAndStoresOnlyPasswordHash()
+    {
+        var store = factory.Services.GetRequiredService<InMemoryStore>();
+
+        var registered = await RegisterClientAsync("oleg");
+
+        var me = await ReadJsonAsync(await registered.GetAsync("/api/auth/me"));
+        Assert.Equal("oleg", me.GetProperty("login").GetString());
+        Assert.Equal("user", me.GetProperty("role").GetString());
+
+        var user = Assert.Single(store.Users, user => user.Login == "oleg");
+        Assert.True(PasswordHasher.Verify("parol-123", user.PasswordHash));
+        Assert.DoesNotContain("parol-123", user.PasswordHash);
+    }
+
+    [Fact]
+    public async Task Register_WithTakenLogin_Returns409()
+    {
+        using var anonymous = factory.CreateClient();
+
+        var response = await anonymous.PostAsJsonAsync("/api/auth/register", new { login = "DEMO", password = "parol-123" });
+
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Register_WithShortPassword_ReturnsFieldErrors()
+    {
+        using var anonymous = factory.CreateClient();
+
+        var response = await anonymous.PostAsJsonAsync("/api/auth/register", new { login = "oleg", password = "123" });
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var body = await ReadJsonAsync(response);
+        Assert.Equal("Пароль — не меньше 6 символов", body.GetProperty("errors").GetProperty("password")[0].GetString());
+    }
+
+    [Fact]
+    public async Task Records_OfAnotherUser_AreInvisible()
+    {
+        // Демонстрационные записи принадлежат пользователю demo.
+        var other = await RegisterClientAsync("oleg");
+
+        var books = await ReadJsonAsync(await other.GetAsync("/api/books"));
+        Assert.Equal(0, books.GetProperty("totalCount").GetInt32());
+
+        // Чужая запись для другого пользователя не существует.
+        var session = await other.PutAsync("/api/sessions/1", null);
+        Assert.Equal(HttpStatusCode.NotFound, session.StatusCode);
+    }
+
+    [Fact]
+    public async Task Admin_Users_RequiresAdminRole()
+    {
+        var forbidden = await client.GetAsync("/api/admin/users");
+        Assert.Equal(HttpStatusCode.Forbidden, forbidden.StatusCode);
+
+        var admin = await LoginClientAsync("admin", "admin123");
+
+        var users = await ReadJsonAsync(await admin.GetAsync("/api/admin/users"));
+        Assert.Equal(2, users.GetArrayLength());
+        Assert.Equal("demo", users[0].GetProperty("login").GetString());
+        Assert.Equal(6, users[0].GetProperty("finishedCount").GetInt32());
+    }
+
+    // Выполняет вход и возвращает клиент, который отправляет запросы с токеном пользователя.
+    private async Task<HttpClient> LoginClientAsync(string login, string password)
+    {
+        using var anonymous = factory.CreateClient();
+        var response = await anonymous.PostAsJsonAsync("/api/auth/login", new { login, password });
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        return ClientWithToken((await ReadJsonAsync(response)).GetProperty("token").GetString()!);
+    }
+
+    // Регистрирует нового пользователя и возвращает клиент с его токеном.
+    private async Task<HttpClient> RegisterClientAsync(string login)
+    {
+        using var anonymous = factory.CreateClient();
+        var response = await anonymous.PostAsJsonAsync("/api/auth/register", new { login, password = "parol-123" });
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        return ClientWithToken((await ReadJsonAsync(response)).GetProperty("token").GetString()!);
+    }
+
+    private HttpClient ClientWithToken(string token)
+    {
+        var clientWithToken = factory.CreateClient();
+        clientWithToken.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        return clientWithToken;
     }
 
     private async Task<HttpResponseMessage> UploadAsync(string title, string author, byte[]? content, string fileName = "book.pdf")

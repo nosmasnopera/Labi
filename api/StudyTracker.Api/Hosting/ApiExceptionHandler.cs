@@ -22,6 +22,7 @@ public sealed class ApiExceptionHandler(
             ValidationException validation => (StatusCodes.Status400BadRequest, validation.Message),
             NotFoundException notFound => (StatusCodes.Status404NotFound, notFound.Message),
             ConflictException conflict => (StatusCodes.Status409Conflict, conflict.Message),
+            UnauthorizedException unauthorized => (StatusCodes.Status401Unauthorized, unauthorized.Message),
             _ => (StatusCodes.Status500InternalServerError, "Внутренняя ошибка сервера"),
         };
 

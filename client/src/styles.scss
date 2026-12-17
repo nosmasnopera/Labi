@@ -54,6 +54,25 @@ body {
   font-weight: 700;
 }
 
+// Разделы и сведения о пользователе — справа в шапке.
+.header__session {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.account {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.account__login {
+  color: var(--muted);
+  font-weight: 600;
+}
+
 .nav {
   display: flex;
   gap: 4px;

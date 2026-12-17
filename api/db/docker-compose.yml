@@ -2,7 +2,7 @@
 # Запуск: docker compose up -d
 # Остановка и удаление данных: docker compose down -v
 #
-# Скрипты 01-schema.sql и 02-seed.sql выполняются один раз — при создании базы данных.
+# Скрипты 01-schema.sql, 02-seed.sql и 03-users.sql выполняются один раз — при создании базы данных.
 # Чтобы выполнить их заново, удалите данные команды docker compose down -v и запустите контейнер снова.
 
 services:
@@ -18,6 +18,7 @@ services:
       - db-data:/var/lib/postgresql/data
       - ./01-schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
       - ./02-seed.sql:/docker-entrypoint-initdb.d/02-seed.sql:ro
+      - ./03-users.sql:/docker-entrypoint-initdb.d/03-users.sql:ro
 
 volumes:
   db-data:

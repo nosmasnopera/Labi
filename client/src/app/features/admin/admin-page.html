@@ -1,0 +1,29 @@
+@if (error(); as message) {
+  <p class="notice" role="alert">{{ message }}</p>
+}
+
+<section class="card">
+  <h2 class="card__title">Пользователи</h2>
+  @if (users().length === 0) {
+    <p class="empty">{{ loaded() ? 'Пользователей нет.' : 'Загрузка…' }}</p>
+  } @else {
+    <ul class="list">
+      @for (user of users(); track user.id) {
+        <li class="list__item">
+          <div class="list__main">
+            <span class="list__title">
+              {{ user.login }}
+              @if (isAdmin(user)) {
+                <span class="role">администратор</span>
+              }
+            </span>
+            <span class="list__meta">зарегистрирован {{ formatDate(user.registeredAt) }}</span>
+          </div>
+          <span class="list__aside">
+            {{ formatDuration(user.totalSeconds) }} · занятий: {{ user.finishedCount }}
+          </span>
+        </li>
+      }
+    </ul>
+  }
+</section>

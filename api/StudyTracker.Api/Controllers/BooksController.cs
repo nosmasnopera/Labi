@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using StudyTracker.Api.Application;
 using StudyTracker.Api.Application.Contracts;
@@ -6,6 +7,7 @@ using StudyTracker.Api.Domain;
 namespace StudyTracker.Api.Controllers;
 
 /// <summary>Библиотека: загрузка, чтение и скачивание книг.</summary>
+[Authorize]
 [ApiController]
 [Route("api/books")]
 public class BooksController(BookService books) : ControllerBase

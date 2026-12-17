@@ -1,0 +1,52 @@
+.login {
+  display: flex;
+  justify-content: center;
+  padding-top: 32px;
+}
+
+.login__card {
+  width: 100%;
+  max-width: 400px;
+  margin-bottom: 0;
+}
+
+// Переключатель «Вход / Регистрация».
+.login__tabs {
+  display: flex;
+  margin-bottom: 24px;
+  padding: 4px;
+  background: #e8eaf3;
+  border-radius: 12px;
+}
+
+.login__tab {
+  flex: 1;
+  padding: 8px 16px;
+  border: 0;
+  border-radius: 9px;
+  font: inherit;
+  font-weight: 600;
+  color: var(--muted);
+  background: transparent;
+  cursor: pointer;
+}
+
+.login__tab--active,
+.login__tab:hover {
+  color: var(--text);
+}
+
+.login__tab--active {
+  background: var(--surface);
+  box-shadow: 0 1px 3px rgb(16 24 40 / 12%);
+}
+
+.login__submit {
+  width: 100%;
+}
+
+.login__hint {
+  margin: 16px 0 0;
+  color: var(--muted);
+  font-size: 14px;
+}

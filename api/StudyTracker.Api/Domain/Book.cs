@@ -13,6 +13,8 @@ public class Book
 
     public int Id { get; set; }
 
+    /// <summary>Кому принадлежит запись.</summary>
+    public int UserId { get; set; }
     public string Title { get; set; } = null!;
 
     public string Author { get; set; } = null!;

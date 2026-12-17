@@ -21,6 +21,7 @@ public class ApiExceptionHandlerTests
     [InlineData(nameof(ValidationException), StatusCodes.Status400BadRequest)]
     [InlineData(nameof(NotFoundException), StatusCodes.Status404NotFound)]
     [InlineData(nameof(ConflictException), StatusCodes.Status409Conflict)]
+    [InlineData(nameof(UnauthorizedException), StatusCodes.Status401Unauthorized)]
     [InlineData(nameof(InvalidOperationException), StatusCodes.Status500InternalServerError)]
     public async Task MapsExceptionToStatusCode(string exceptionType, int expectedStatus)
     {
@@ -63,6 +64,7 @@ public class ApiExceptionHandlerTests
             nameof(ValidationException) => new ValidationException("note", "Ошибка в поле"),
             nameof(NotFoundException) => new NotFoundException("Не найдено"),
             nameof(ConflictException) => new ConflictException("Конфликт"),
+            nameof(UnauthorizedException) => new UnauthorizedException("Нет входа"),
             _ => new InvalidOperationException("Неожиданная ошибка"),
         };
     }
