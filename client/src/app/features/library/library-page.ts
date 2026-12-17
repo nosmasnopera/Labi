@@ -1,7 +1,8 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { Router } from '@angular/router';
 import { Book, BookUpload } from '../../models';
-import { BOOK_EXTENSIONS, BookService, FieldErrors, validateBook } from '../../services/book.service';
+import { BOOK_EXTENSIONS, BookService, FieldErrors, isReadable, validateBook } from '../../services/book.service';
 import { formatDateTime, formatFileSize } from '../../shared/time';
 
 @Component({
@@ -12,6 +13,7 @@ import { formatDateTime, formatFileSize } from '../../shared/time';
 })
 export class LibraryPage {
   private readonly bookService = inject(BookService);
+  private readonly router = inject(Router);
 
   protected readonly books = this.bookService.books;
   // Поддерживаемые типы файлов для окна выбора файла.
@@ -30,7 +32,10 @@ export class LibraryPage {
   protected readonly pending = signal(false);
 
   protected onFileSelected(event: Event): void {
-    this.file.set((event.target as HTMLInputElement).files?.[0] ?? null);
+    const input = event.target as HTMLInputElement;
+    this.file.set(input.files?.[0] ?? null);
+    // Поле очищается, чтобы тот же файл можно было выбрать заново.
+    input.value = '';
   }
 
   protected upload(): void {
@@ -52,6 +57,11 @@ export class LibraryPage {
     });
   }
 
+  // Открыть книгу в читалке — там идёт таймер.
+  protected read(book: Book): void {
+    this.router.navigate(['/library', book.id, 'read']);
+  }
+
   protected download(book: Book): void {
     this.bookService.download(book);
   }
@@ -63,6 +73,7 @@ export class LibraryPage {
     }
   }
 
+  protected readonly isReadable = isReadable;
   protected readonly formatDateTime = formatDateTime;
   protected readonly formatFileSize = formatFileSize;
 }

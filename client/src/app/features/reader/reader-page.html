@@ -1,0 +1,24 @@
+<div class="reader">
+  <header class="reader__bar">
+    <a routerLink="/library" class="button button--outline">‹ Библиотека</a>
+    <span class="reader__title">{{ book()?.title }}</span>
+    @if (activeSession()) {
+      <span class="reader__clock">{{ formatClock(elapsedSeconds()) }}</span>
+      <button type="button" class="button button--stop" (click)="finish()">Закончить</button>
+    } @else {
+      <button type="button" class="button button--start" (click)="start()">Начать</button>
+    }
+  </header>
+
+  @if (pdfUrl(); as url) {
+    <iframe class="reader__frame" [src]="url" [title]="book()?.title"></iframe>
+  } @else if (text(); as content) {
+    <article class="reader__text">{{ content }}</article>
+  } @else if (!loading()) {
+    <div class="reader__unsupported">
+      <p>Этот формат нельзя открыть в браузере.</p>
+      <p>Скачайте файл и откройте его в программе для чтения книг.</p>
+      <button type="button" class="button button--outline" (click)="download()">Скачать файл</button>
+    </div>
+  }
+</div>

@@ -1,4 +1,4 @@
-import { Injectable, computed, signal } from '@angular/core';
+import { Injectable, computed, effect, signal } from '@angular/core';
 import { Observable, of } from 'rxjs';
 import { delay } from 'rxjs/operators';
 import { StudySession } from '../models';
@@ -11,17 +11,35 @@ export class StudySessionService {
   // Все занятия: новые наверху списка.
   private readonly state = signal<StudySession[]>(restore(this.storageKey));
   private nextId = this.state().reduce((max, session) => Math.max(max, session.id), 0) + 1;
+  // Текущее время в мс. Обновляется каждую секунду, пока идёт занятие.
+  private readonly now = signal(Date.now());
 
   // Все занятия — только для чтения.
   readonly sessions = this.state.asReadonly();
   // Незавершённое занятие. Одновременно может идти только одно.
   readonly activeSession = computed(() => this.state().find((session) => session.endedAt === null) ?? null);
+  // Сколько секунд идёт текущее занятие.
+  readonly elapsedSeconds = computed(() => {
+    const active = this.activeSession();
+    return active ? Math.max(0, Math.floor((this.now() - Date.parse(active.startedAt)) / 1000)) : 0;
+  });
 
-  // Начать новое занятие.
-  start(note: string | null): Observable<StudySession> {
+  constructor() {
+    // Пока занятие идёт, обновляем текущее время каждую секунду.
+    effect((onCleanup) => {
+      if (!this.activeSession()) return;
+      this.now.set(Date.now());
+      const timer = setInterval(() => this.now.set(Date.now()), 1000);
+      onCleanup(() => clearInterval(timer));
+    });
+  }
+
+  // Начать новое занятие. Если оно идёт по книге, в bookId передаётся id книги.
+  start(note: string | null, bookId: number | null = null): Observable<StudySession> {
     const session: StudySession = {
       id: this.nextId++,
       note,
+      bookId,
       startedAt: new Date().toISOString(),
       endedAt: null
     };
@@ -45,6 +63,14 @@ export class StudySessionService {
     this.state.update((sessions) => sessions.filter((session) => session.id !== id));
     this.save();
     return respond(undefined);
+  }
+
+  // Убирает из истории ссылку на удалённую книгу.
+  forgetBook(bookId: number): void {
+    this.state.update((sessions) =>
+      sessions.map((session) => (session.bookId === bookId ? { ...session, bookId: null } : session))
+    );
+    this.save();
   }
 
   // Суммарная длительность завершённых занятий, начавшихся не раньше момента from (в мс).

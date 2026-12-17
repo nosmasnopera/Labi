@@ -3,6 +3,8 @@ export interface StudySession {
   id: number;
   // Что изучали. Поле необязательное.
   note: string | null;
+  // По какой книге занимались, если книга была открыта.
+  bookId: number | null;
   // Дата и время начала занятия в формате ISO.
   startedAt: string;
   // Дата и время окончания. Пока занятие идёт — null.
@@ -29,4 +31,12 @@ export interface BookUpload {
   title: string;
   author: string;
   file: File;
+}
+
+// Запись в плане на день: что планируется изучить.
+export interface PlanEntry {
+  id: number;
+  // День в формате «ГГГГ-ММ-ДД».
+  date: string;
+  text: string;
 }

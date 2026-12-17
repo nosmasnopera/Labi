@@ -41,7 +41,10 @@
           <span class="button button--outline">Выбрать файл</span>
           <span class="file-picker__name">{{ fileName() }}</span>
         </label>
-        <span class="field__hint">Поддерживаются файлы {{ supportedTypes }} размером до 20 МБ.</span>
+        <span class="field__hint">
+          Поддерживаются файлы {{ supportedTypes }} размером до 20 МБ. Книги в PDF и TXT можно читать прямо
+          в приложении.
+        </span>
         @if (errors()['file']; as error) {
           <span class="field__error">{{ error }}</span>
         }
@@ -69,6 +72,9 @@
             </span>
           </div>
           <div class="actions">
+            @if (isReadable(book)) {
+              <button type="button" class="button button--primary" (click)="read(book)">Читать</button>
+            }
             <button type="button" class="button button--outline" (click)="download(book)">Скачать</button>
             <button type="button" class="button button--ghost" (click)="remove(book)" [disabled]="pending()">
               Удалить

@@ -47,7 +47,7 @@
       @for (session of sessions(); track session.id) {
         <li class="list__item">
           <div class="list__main">
-            <span class="list__title">{{ session.note ?? 'Учёба' }}</span>
+            <span class="list__title">{{ nameOf(session) }}</span>
             <span class="list__meta">{{ formatDateTime(session.startedAt) }}</span>
           </div>
           <span class="list__aside">

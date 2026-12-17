@@ -1,11 +1,16 @@
-import { Injectable, signal } from '@angular/core';
+import { Injectable, inject, signal } from '@angular/core';
 import { Observable, of } from 'rxjs';
 import { delay } from 'rxjs/operators';
 import { Book, BookUpload } from '../models';
 import { saveFile } from '../shared/download';
+import { StudySessionService } from './study-session.service';
 
 // Какие файлы книг можно загружать.
 export const BOOK_EXTENSIONS = ['.pdf', '.epub', '.fb2', '.djvu', '.txt'];
+
+// Какие форматы открываются для чтения прямо в приложении.
+export const READABLE_EXTENSIONS = ['.pdf', '.txt'];
+
 
 // Максимальный размер файла — 20 МБ.
 export const MAX_BOOK_SIZE = 20 * 1024 * 1024;
@@ -15,6 +20,8 @@ export type FieldErrors = Record<string, string>;
 
 @Injectable({ providedIn: 'root' })
 export class BookService {
+  private readonly sessionService = inject(StudySessionService);
+
   // Содержимое файлов книг: id книги → файл. Хранится только в памяти открытой вкладки.
   private readonly files = new Map<number, Blob>();
   private readonly state = signal<Book[]>([]);
@@ -45,6 +52,12 @@ export class BookService {
     return respond(book);
   }
 
+  // Содержимое файла книги — чтобы открыть книгу в приложении.
+  getFile(book: Book): Observable<Blob> {
+    const file = this.files.get(book.id) ?? new Blob([], { type: book.contentType });
+    return respond(file);
+  }
+
   // Скачать файл книги.
   download(book: Book): void {
     const file = this.files.get(book.id);
@@ -55,6 +68,7 @@ export class BookService {
   remove(id: number): Observable<void> {
     this.files.delete(id);
     this.state.update((books) => books.filter((book) => book.id !== id));
+    this.sessionService.forgetBook(id);
     return respond(undefined);
   }
 
@@ -96,4 +110,10 @@ export function validateBook({ title, author, file }: { title: string; author: s
 // Имитирует задержку сети — как у настоящего запроса к серверу.
 function respond<T>(value: T): Observable<T> {
   return of(value).pipe(delay(300));
+}
+
+// Открывается ли книга для чтения прямо в приложении.
+export function isReadable(book: Book): boolean {
+  const name = book.fileName.toLowerCase();
+  return READABLE_EXTENSIONS.some((extension) => name.endsWith(extension));
 }

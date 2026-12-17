@@ -33,6 +33,15 @@ describe('StudySessionService', () => {
     expect(service.sessions()[0].endedAt).not.toBeNull();
   });
 
+  it('starts the elapsed time from zero', () => {
+    const service = createService();
+
+    service.start(null, 7);
+
+    expect(service.elapsedSeconds()).toBe(0);
+    expect(service.activeSession()?.bookId).toBe(7);
+  });
+
   it('does not count an unfinished session in the total time', () => {
     const service = createService();
 
@@ -42,7 +51,13 @@ describe('StudySessionService', () => {
   });
 
   it('restores an unfinished session after a page reload', () => {
-    const session: StudySession = { id: 1, note: null, startedAt: new Date().toISOString(), endedAt: null };
+    const session: StudySession = {
+      id: 1,
+      note: null,
+      bookId: null,
+      startedAt: new Date().toISOString(),
+      endedAt: null
+    };
     localStorage.setItem(storageKey, JSON.stringify([session]));
 
     const service = createService();
@@ -58,5 +73,14 @@ describe('StudySessionService', () => {
     service.remove(id);
 
     expect(service.sessions()).toHaveLength(0);
+  });
+
+  it('forgets a deleted book', () => {
+    const service = createService();
+    service.start(null, 7);
+
+    service.forgetBook(7);
+
+    expect(service.sessions()[0].bookId).toBeNull();
   });
 });
