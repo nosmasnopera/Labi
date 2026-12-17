@@ -1,9 +1,11 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { Component, OnDestroy, OnInit, inject, signal } from '@angular/core';
 import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Book } from '../../models';
 import { BookService, isReadable } from '../../services/book.service';
 import { StudySessionService } from '../../services/study-session.service';
+import { messageOf } from '../../shared/api';
 import { formatClock } from '../../shared/time';
 
 @Component({
@@ -27,6 +29,8 @@ export class ReaderPage implements OnInit, OnDestroy {
   protected readonly text = signal<string | null>(null);
   // Загружается ли файл книги.
   protected readonly loading = signal(true);
+  // Сообщение об ошибке последнего запроса.
+  protected readonly error = signal<string | null>(null);
   // Адрес файла в исходном виде — чтобы освободить его при закрытии страницы.
   private fileUrl: string | null = null;
 
@@ -35,17 +39,23 @@ export class ReaderPage implements OnInit, OnDestroy {
 
   ngOnInit(): void {
     const id = Number(this.route.snapshot.paramMap.get('id'));
-    const book = this.bookService.books().find((candidate) => candidate.id === id);
-    if (!book) {
-      this.router.navigate(['/library']);
-      return;
-    }
-    this.book.set(book);
 
     // Учёба по книге: если занятие ещё не начато, начинается новое занятие с этой книгой.
-    if (!this.activeSession()) this.start();
+    // Список занятий нужно загрузить заранее — иначе неизвестно, идёт ли занятие.
+    this.sessionService.load().subscribe(() => {
+      if (!this.activeSession()) this.start();
+    });
 
-    this.bookService.getFile(book).subscribe((file) => this.show(book, file));
+    // Если книги нет на сервере, возвращаемся в библиотеку.
+    this.bookService.get(id).subscribe({
+      next: (book) => {
+        this.book.set(book);
+        this.bookService
+          .getFile(book)
+          .subscribe({ next: (file) => this.show(book, file), error: (error) => this.fail(error) });
+      },
+      error: () => this.router.navigate(['/library']),
+    });
   }
 
   ngOnDestroy(): void {
@@ -53,16 +63,25 @@ export class ReaderPage implements OnInit, OnDestroy {
   }
 
   protected start(): void {
-    this.sessionService.start(null, this.book()!.id).subscribe();
+    this.sessionService
+      .start(null, this.book()!.id)
+      .subscribe({ error: (error) => this.fail(error) });
   }
 
   protected finish(): void {
     const active = this.activeSession();
-    if (active) this.sessionService.finish(active.id).subscribe();
+    if (active)
+      this.sessionService.finish(active.id).subscribe({ error: (error) => this.fail(error) });
   }
 
   protected download(): void {
-    this.bookService.download(this.book()!);
+    this.bookService.download(this.book()!).subscribe({ error: (error) => this.fail(error) });
+  }
+
+  // Показывает сообщение об ошибке вместо содержимого книги.
+  private fail(error: HttpErrorResponse): void {
+    this.loading.set(false);
+    this.error.set(messageOf(error));
   }
 
   // Выбирает, как показать книгу: PDF — во встроенном просмотрщике, TXT — текстом.

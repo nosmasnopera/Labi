@@ -5,3 +5,9 @@ node_modules/
 venv/
 .venv/
 __pycache__/
+
+# .NET
+bin/
+obj/
+.vs/
+*.user

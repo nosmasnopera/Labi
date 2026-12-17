@@ -1,7 +1,10 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { Observable } from 'rxjs';
 import { PlanEntry } from '../../models';
 import { PlanService } from '../../services/plan.service';
+import { messageOf } from '../../shared/api';
 import {
   formatLongDate,
   formatMonthTitle,
@@ -29,6 +32,8 @@ export class PlanPage implements OnInit {
   protected readonly selectedDate = signal(this.today);
   // Текст новой записи плана.
   protected readonly newText = signal('');
+  // Сообщение об ошибке последнего запроса.
+  protected readonly error = signal<string | null>(null);
 
   // Записи показанного месяца, сгруппированные по дням.
   private readonly entriesByDate = computed(() => {
@@ -72,18 +77,24 @@ export class PlanPage implements OnInit {
     const text = this.newText().trim();
     if (!text) return;
     this.newText.set('');
-    this.planService.add(toDateKey(this.selectedDate()), text).subscribe();
+    this.run(() => this.planService.add(toDateKey(this.selectedDate()), text));
   }
 
   protected remove(entry: PlanEntry): void {
     if (confirm('Удалить запись плана?')) {
-      this.planService.remove(entry.id).subscribe();
+      this.run(() => this.planService.remove(entry.id));
     }
   }
 
   private load(): void {
     const month = this.month();
-    this.planService.load(month.getFullYear(), month.getMonth()).subscribe();
+    this.run(() => this.planService.load(month.getFullYear(), month.getMonth()));
+  }
+
+  // Выполняет запрос к серверу и показывает сообщение, если он не удался.
+  private run(request: () => Observable<unknown>): void {
+    this.error.set(null);
+    request().subscribe({ error: (error: HttpErrorResponse) => this.error.set(messageOf(error)) });
   }
 
   protected readonly isSameDay = isSameDay;

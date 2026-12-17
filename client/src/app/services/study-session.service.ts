@@ -1,30 +1,39 @@
-import { Injectable, computed, effect, signal } from '@angular/core';
-import { Observable, of } from 'rxjs';
-import { delay } from 'rxjs/operators';
-import { StudySession } from '../models';
-import { durationSeconds } from '../shared/time';
+import { HttpClient } from '@angular/common/http';
+import { Injectable, computed, effect, inject, signal } from '@angular/core';
+import { Observable, forkJoin } from 'rxjs';
+import { finalize, map, tap } from 'rxjs/operators';
+import { PagedResult, SessionStats, StudySession } from '../models';
+import { startOfToday } from '../shared/time';
+
+// Сколько занятий загружается за один раз.
+const PAGE_SIZE = 10;
 
 @Injectable({ providedIn: 'root' })
 export class StudySessionService {
-  private readonly storageKey = 'study-tracker.sessions';
+  private readonly http = inject(HttpClient);
+  private readonly url = '/api/sessions';
 
-  // Все занятия: новые наверху списка.
-  private readonly state = signal<StudySession[]>(restore(this.storageKey));
-  private nextId = this.state().reduce((max, session) => Math.max(max, session.id), 0) + 1;
+  // Загруженные страницы истории: новые наверху.
+  private readonly state = signal<StudySession[]>([]);
+  private readonly active = signal<StudySession | null>(null);
   // Текущее время в мс. Обновляется каждую секунду, пока идёт занятие.
   private readonly now = signal(Date.now());
 
-  // Все занятия — только для чтения.
+  // Загруженные занятия — только для чтения.
   readonly sessions = this.state.asReadonly();
   // Незавершённое занятие. Одновременно может идти только одно.
-  readonly activeSession = computed(
-    () => this.state().find((session) => session.endedAt === null) ?? null,
-  );
+  readonly activeSession = this.active.asReadonly();
   // Сколько секунд идёт текущее занятие.
   readonly elapsedSeconds = computed(() => {
-    const active = this.activeSession();
+    const active = this.active();
     return active ? Math.max(0, Math.floor((this.now() - Date.parse(active.startedAt)) / 1000)) : 0;
   });
+  // Суммарное время завершённых занятий: с начала сегодняшнего дня и за всё время.
+  readonly stats = signal<SessionStats>({ periodSeconds: 0, totalSeconds: 0, finishedCount: 0 });
+  // Есть ли в истории занятия, которые ещё не загружены.
+  readonly hasMore = signal(false);
+  // Завершилась ли первая загрузка истории — успешная или с ошибкой.
+  readonly loaded = signal(false);
 
   constructor() {
     // Пока занятие идёт, обновляем текущее время каждую секунду.
@@ -36,71 +45,84 @@ export class StudySessionService {
     });
   }
 
+  // Загружает первую страницу истории, текущее занятие и суммарное время.
+  load(): Observable<void> {
+    return forkJoin({
+      page: this.http.get<PagedResult<StudySession>>(this.url, { params: { pageSize: PAGE_SIZE } }),
+      active: this.http.get<StudySession | null>(`${this.url}/active`),
+      stats: this.requestStats(),
+    }).pipe(
+      map(({ page, active, stats }) => {
+        this.state.set(page.items);
+        this.hasMore.set(page.items.length < page.totalCount);
+        this.active.set(active);
+        this.stats.set(stats);
+      }),
+      finalize(() => this.loaded.set(true)),
+    );
+  }
+
+  // Подгружает следующую страницу истории.
+  loadMore(): Observable<void> {
+    const page = this.sessions().length / PAGE_SIZE + 1;
+    return this.http
+      .get<PagedResult<StudySession>>(this.url, { params: { page, pageSize: PAGE_SIZE } })
+      .pipe(
+        tap((result) => {
+          this.state.update((sessions) => [...sessions, ...result.items]);
+          this.hasMore.set(this.sessions().length < result.totalCount);
+        }),
+        map(() => undefined),
+      );
+  }
+
   // Начать новое занятие. Если оно идёт по книге, в bookId передаётся id книги.
   start(note: string | null, bookId: number | null = null): Observable<StudySession> {
-    const session: StudySession = {
-      id: this.nextId++,
-      note,
-      bookId,
-      startedAt: new Date().toISOString(),
-      endedAt: null,
-    };
-    this.state.update((sessions) => [session, ...sessions]);
-    this.save();
-    return respond(session);
+    return this.http.post<StudySession>(this.url, { note, bookId }).pipe(
+      tap((session) => {
+        this.active.set(session);
+        this.state.update((sessions) => [session, ...sessions]);
+      }),
+    );
   }
 
   // Завершить занятие.
   finish(id: number): Observable<StudySession> {
-    const now = new Date().toISOString();
-    this.state.update((sessions) =>
-      sessions.map((session) => (session.id === id ? { ...session, endedAt: now } : session)),
+    return this.http.put<StudySession>(`${this.url}/${id}`, {}).pipe(
+      tap((session) => {
+        this.replace(session);
+        this.active.set(null);
+        this.refreshStats();
+      }),
     );
-    this.save();
-    return respond(this.state().find((session) => session.id === id)!);
   }
 
   // Удалить запись о занятии.
   remove(id: number): Observable<void> {
-    this.state.update((sessions) => sessions.filter((session) => session.id !== id));
-    this.save();
-    return respond(undefined);
-  }
-
-  // Убирает из истории ссылку на удалённую книгу.
-  forgetBook(bookId: number): void {
-    this.state.update((sessions) =>
-      sessions.map((session) =>
-        session.bookId === bookId ? { ...session, bookId: null } : session,
-      ),
+    return this.http.delete<void>(`${this.url}/${id}`).pipe(
+      tap(() => {
+        this.state.update((sessions) => sessions.filter((session) => session.id !== id));
+        if (this.active()?.id === id) this.active.set(null);
+        this.refreshStats();
+      }),
     );
-    this.save();
   }
 
-  // Суммарная длительность завершённых занятий, начавшихся не раньше момента from (в мс).
-  totalSeconds(from: number): number {
-    return this.state()
-      .filter((session) => session.endedAt !== null && Date.parse(session.startedAt) >= from)
-      .reduce((sum, session) => sum + durationSeconds(session), 0);
+  private replace(session: StudySession): void {
+    this.state.update((sessions) =>
+      sessions.map((candidate) => (candidate.id === session.id ? session : candidate)),
+    );
   }
 
-  private save(): void {
-    localStorage.setItem(this.storageKey, JSON.stringify(this.state()));
+  // Суммарное время занятий меняется после завершения или удаления занятия. Запрос уходит
+  // в фоновом режиме: показатели на странице обновятся, когда придёт ответ.
+  private refreshStats(): void {
+    this.requestStats().subscribe((stats) => this.stats.set(stats));
   }
-}
 
-// Имитирует задержку сети — как у настоящего запроса к серверу.
-function respond<T>(value: T): Observable<T> {
-  return of(value).pipe(delay(300));
-}
-
-// Читает сохранённые занятия из localStorage.
-function restore(storageKey: string): StudySession[] {
-  const raw = localStorage.getItem(storageKey);
-  if (!raw) return [];
-  try {
-    return JSON.parse(raw) as StudySession[];
-  } catch {
-    return [];
+  // Начало периода передаётся с часовым поясом: «сегодня» считается по местному времени пользователя.
+  private requestStats(): Observable<SessionStats> {
+    const params = { from: new Date(startOfToday()).toISOString() };
+    return this.http.get<SessionStats>(`${this.url}/stats`, { params });
   }
 }

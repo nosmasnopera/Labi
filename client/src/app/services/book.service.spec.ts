@@ -1,30 +1,74 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
+import { Book } from '../models';
 import { BookService, MAX_BOOK_SIZE, validateBook } from './book.service';
 
 describe('BookService', () => {
+  const book: Book = {
+    id: 1,
+    title: 'Учебник',
+    author: 'Иванов',
+    fileName: 'book.pdf',
+    contentType: 'application/pdf',
+    size: 10,
+    uploadedAt: new Date().toISOString(),
+  };
+
+  let service: BookService;
+  let http: HttpTestingController;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [provideHttpClient(), provideHttpClientTesting()],
+    });
+    service = TestBed.inject(BookService);
+    http = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => http.verify());
+
   function pdfFile(name = 'book.pdf', size = 10): File {
     return new File([new Uint8Array(size)], name, { type: 'application/pdf' });
   }
 
-  it('adds an uploaded book', () => {
-    const service = TestBed.inject(BookService);
-    const before = service.books().length;
+  it('sends the file and the book details to the server', () => {
+    service.upload({ title: 'Учебник', author: 'Иванов', file: pdfFile() }).subscribe();
 
-    service.upload({ title: 'Учебник', author: 'Иванов', file: pdfFile() });
+    const request = http.expectOne({ method: 'POST', url: '/api/books' });
+    const form = request.request.body as FormData;
+    expect(form.get('title')).toBe('Учебник');
+    expect(form.get('file')).toBeInstanceOf(File);
+    request.flush(book);
 
-    const book = service.books()[0];
-    expect(service.books().length).toBe(before + 1);
-    expect(book.title).toBe('Учебник');
-    expect(book.size).toBe(10);
+    expect(service.books()[0].title).toBe('Учебник');
+    expect(service.books()[0].size).toBe(10);
+  });
+
+  it('loads the list of books', () => {
+    service.load().subscribe();
+
+    http
+      .expectOne((request) => request.method === 'GET' && request.url === '/api/books')
+      .flush({ items: [book], page: 1, pageSize: 100, totalCount: 1 });
+
+    expect(service.books()).toHaveLength(1);
   });
 
   it('removes a book', () => {
-    const service = TestBed.inject(BookService);
-    const id = service.books()[0].id;
+    service.remove(1).subscribe();
 
-    service.remove(id);
+    http.expectOne({ method: 'DELETE', url: '/api/books/1' }).flush(null);
+    // Вместе со списком книг заново загружается история занятий.
+    http
+      .expectOne((request) => request.method === 'GET' && request.url === '/api/sessions')
+      .flush({ items: [], page: 1, pageSize: 10, totalCount: 0 });
+    http.expectOne('/api/sessions/active').flush(null);
+    http
+      .expectOne((request) => request.url === '/api/sessions/stats')
+      .flush({ periodSeconds: 0, totalSeconds: 0, finishedCount: 0 });
 
-    expect(service.books().some((book) => book.id === id)).toBe(false);
+    expect(service.books()).toHaveLength(0);
   });
 });
 

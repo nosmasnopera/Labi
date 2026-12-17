@@ -1,7 +1,9 @@
+import { HttpClient } from '@angular/common/http';
 import { Injectable, inject, signal } from '@angular/core';
-import { Observable, of } from 'rxjs';
-import { delay } from 'rxjs/operators';
-import { Book, BookUpload } from '../models';
+import { Observable } from 'rxjs';
+import { map, switchMap, tap } from 'rxjs/operators';
+import { Book, BookUpload, PagedResult } from '../models';
+import { FieldErrors, MAX_PAGE_SIZE } from '../shared/api';
 import { saveFile } from '../shared/download';
 import { StudySessionService } from './study-session.service';
 
@@ -14,90 +16,61 @@ export const READABLE_EXTENSIONS = ['.pdf', '.txt'];
 // Максимальный размер файла — 20 МБ.
 export const MAX_BOOK_SIZE = 20 * 1024 * 1024;
 
-// Ошибки формы: имя поля → текст ошибки.
-export type FieldErrors = Record<string, string>;
-
 @Injectable({ providedIn: 'root' })
 export class BookService {
+  private readonly http = inject(HttpClient);
   private readonly sessionService = inject(StudySessionService);
+  private readonly url = '/api/books';
 
-  // Содержимое файлов книг: id книги → файл. Хранится только в памяти открытой вкладки.
-  private readonly files = new Map<number, Blob>();
   private readonly state = signal<Book[]>([]);
-  private nextId = 1;
 
   // Все книги — только для чтения.
   readonly books = this.state.asReadonly();
 
-  constructor() {
-    this.addDemoBook(
-      'Мастер и Маргарита',
-      'М. А. Булгаков',
-      'master-i-margarita.txt',
-      'text/plain',
-    );
-    this.addDemoBook(
-      'Конституционное право',
-      'Е. И. Козлова',
-      'konstitutsionnoe-pravo.pdf',
-      'application/pdf',
-    );
-    this.addDemoBook(
-      'Основы экономики',
-      'П. Самуэльсон',
-      'osnovy-ekonomiki.epub',
-      'application/epub+zip',
+  // Загружает список книг с сервера.
+  load(): Observable<void> {
+    return this.http.get<PagedResult<Book>>(this.url, { params: { pageSize: MAX_PAGE_SIZE } }).pipe(
+      tap((page) => this.state.set(page.items)),
+      map(() => undefined),
     );
   }
 
-  // Загрузить книгу: сохранить файл и сведения о нём.
+  // Сведения о книге по идентификатору.
+  get(id: number): Observable<Book> {
+    return this.http.get<Book>(`${this.url}/${id}`);
+  }
+
+  // Загрузить книгу: передаёт файл и сведения о нём на сервер.
   upload({ title, author, file }: BookUpload): Observable<Book> {
-    const book: Book = {
-      id: this.nextId++,
-      title,
-      author,
-      fileName: file.name,
-      contentType: file.type || 'application/octet-stream',
-      size: file.size,
-      uploadedAt: new Date().toISOString(),
-    };
-    this.files.set(book.id, file);
-    this.state.update((books) => [book, ...books]);
-    return respond(book);
+    const form = new FormData();
+    form.set('title', title);
+    form.set('author', author);
+    form.set('file', file);
+    return this.http
+      .post<Book>(this.url, form)
+      .pipe(tap((book) => this.state.update((books) => [book, ...books])));
   }
 
   // Содержимое файла книги — чтобы открыть книгу в приложении.
   getFile(book: Book): Observable<Blob> {
-    const file = this.files.get(book.id) ?? new Blob([], { type: book.contentType });
-    return respond(file);
+    return this.http.get(`${this.url}/${book.id}/file`, { responseType: 'blob' });
   }
 
   // Скачать файл книги.
-  download(book: Book): void {
-    const file = this.files.get(book.id);
-    if (file) saveFile(file, book.fileName);
+  download(book: Book): Observable<void> {
+    return this.getFile(book).pipe(
+      tap((file) => saveFile(file, book.fileName)),
+      map(() => undefined),
+    );
   }
 
   // Удалить книгу.
   remove(id: number): Observable<void> {
-    this.files.delete(id);
-    this.state.update((books) => books.filter((book) => book.id !== id));
-    this.sessionService.forgetBook(id);
-    return respond(undefined);
-  }
-
-  private addDemoBook(title: string, author: string, fileName: string, contentType: string): void {
-    const book: Book = {
-      id: this.nextId++,
-      title,
-      author,
-      fileName,
-      contentType,
-      size: 1024,
-      uploadedAt: new Date().toISOString(),
-    };
-    this.files.set(book.id, new Blob([`Содержимое книги «${title}»`], { type: contentType }));
-    this.state.update((books) => [...books, book]);
+    return this.http.delete<void>(`${this.url}/${id}`).pipe(
+      tap(() => this.state.update((books) => books.filter((book) => book.id !== id))),
+      // Занятия по удалённой книге остаются в истории, но уже без её названия.
+      switchMap(() => this.sessionService.load()),
+    );
   }
 }
 
@@ -127,11 +100,6 @@ export function validateBook({
   else if (file.size > MAX_BOOK_SIZE) errors['file'] = 'Файл больше 20 МБ';
 
   return errors;
-}
-
-// Имитирует задержку сети — как у настоящего запроса к серверу.
-function respond<T>(value: T): Observable<T> {
-  return of(value).pipe(delay(300));
 }
 
 // Открывается ли книга для чтения прямо в приложении.

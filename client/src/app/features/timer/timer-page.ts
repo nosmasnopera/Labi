@@ -1,16 +1,11 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { HttpErrorResponse } from '@angular/common/http';
+import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Observable } from 'rxjs';
 import { StudySession } from '../../models';
-import { BookService } from '../../services/book.service';
 import { StudySessionService } from '../../services/study-session.service';
-import {
-  durationSeconds,
-  formatClock,
-  formatDateTime,
-  formatDuration,
-  startOfToday,
-} from '../../shared/time';
+import { messageOf } from '../../shared/api';
+import { formatClock, formatDateTime, formatDuration } from '../../shared/time';
 
 @Component({
   selector: 'app-timer-page',
@@ -18,24 +13,29 @@ import {
   templateUrl: './timer-page.html',
   styleUrl: './timer-page.scss',
 })
-export class TimerPage {
+export class TimerPage implements OnInit {
   private readonly sessionService = inject(StudySessionService);
-  private readonly bookService = inject(BookService);
 
   // Текст поля «Что будете изучать?».
   protected readonly note = signal('');
-  // Уходит ли запрос к хранилищу прямо сейчас. Пока он идёт, кнопки заблокированы.
+  // Уходит ли запрос к серверу прямо сейчас. Пока он идёт, кнопки заблокированы.
   protected readonly pending = signal(false);
+  // Сообщение об ошибке последнего запроса.
+  protected readonly error = signal<string | null>(null);
 
+  protected readonly loaded = this.sessionService.loaded;
   protected readonly activeSession = this.sessionService.activeSession;
   protected readonly sessions = this.sessionService.sessions;
+  protected readonly hasMore = this.sessionService.hasMore;
   protected readonly elapsedSeconds = this.sessionService.elapsedSeconds;
 
   // Сколько времени пользователь занимался сегодня и за всё время.
-  protected readonly todaySeconds = computed(() =>
-    this.sessionService.totalSeconds(startOfToday()),
-  );
-  protected readonly totalSeconds = computed(() => this.sessionService.totalSeconds(0));
+  protected readonly todaySeconds = computed(() => this.sessionService.stats().periodSeconds);
+  protected readonly totalSeconds = computed(() => this.sessionService.stats().totalSeconds);
+
+  ngOnInit(): void {
+    this.run(() => this.sessionService.load());
+  }
 
   protected start(): void {
     const note = this.note().trim();
@@ -56,25 +56,31 @@ export class TimerPage {
     }
   }
 
-  // Название занятия: заметка, название книги или просто «Учёба».
-  protected nameOf(session: StudySession): string {
-    const book = this.bookService.books().find((candidate) => candidate.id === session.bookId);
-    return session.note ?? book?.title ?? 'Учёба';
+  protected loadMore(): void {
+    this.run(() => this.sessionService.loadMore());
   }
 
-  // Выполняет запрос к хранилищу и на время запроса блокирует кнопки.
+  // Название занятия: заметка, название книги или просто «Учёба».
+  protected nameOf(session: StudySession): string {
+    return session.note ?? session.bookTitle ?? 'Учёба';
+  }
+
+  // Выполняет запрос к серверу и на время запроса блокирует кнопки.
   private run(request: () => Observable<unknown>, onSuccess: () => void = () => {}): void {
     this.pending.set(true);
+    this.error.set(null);
     request().subscribe({
       next: () => {
         this.pending.set(false);
         onSuccess();
       },
-      error: () => this.pending.set(false),
+      error: (error: HttpErrorResponse) => {
+        this.pending.set(false);
+        this.error.set(messageOf(error));
+      },
     });
   }
 
-  protected readonly durationSeconds = durationSeconds;
   protected readonly formatClock = formatClock;
   protected readonly formatDateTime = formatDateTime;
   protected readonly formatDuration = formatDuration;

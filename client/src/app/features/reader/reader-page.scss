@@ -48,3 +48,13 @@
   text-align: center;
   color: var(--muted);
 }
+
+// Сообщение об ошибке вместо содержимого книги.
+.reader__notice {
+  margin: 24px auto;
+  padding: 12px 16px;
+  color: var(--danger);
+  background: #fef3f2;
+  border: 1px solid #fecdca;
+  border-radius: 10px;
+}

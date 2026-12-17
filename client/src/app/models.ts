@@ -5,10 +5,31 @@ export interface StudySession {
   note: string | null;
   // По какой книге занимались, если книга была открыта.
   bookId: number | null;
+  // Название книги занятия. Считается на сервере.
+  bookTitle: string | null;
   // Дата и время начала занятия в формате ISO.
   startedAt: string;
   // Дата и время окончания. Пока занятие идёт — null.
   endedAt: string | null;
+  // Длительность занятия в секундах.
+  durationSeconds: number;
+}
+
+// Страница списка из ответа API.
+export interface PagedResult<T> {
+  items: T[];
+  page: number;
+  pageSize: number;
+  // Сколько всего записей, а не только на этой странице.
+  totalCount: number;
+}
+
+// Суммарное время завершённых занятий.
+export interface SessionStats {
+  // Сколько секунд занимались с начала указанного периода.
+  periodSeconds: number;
+  totalSeconds: number;
+  finishedCount: number;
 }
 
 // Книга, загруженная пользователем.
@@ -39,4 +60,12 @@ export interface PlanEntry {
   // День в формате «ГГГГ-ММ-ДД».
   date: string;
   text: string;
+}
+
+// Ответ API с описанием ошибки.
+export interface ProblemDetails {
+  title: string;
+  status: number;
+  // Ошибки по полям: имя поля → список сообщений.
+  errors?: Record<string, string[]>;
 }

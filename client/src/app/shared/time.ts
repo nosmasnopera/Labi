@@ -1,13 +1,5 @@
-import { StudySession } from '../models';
-
 const SECONDS_PER_MINUTE = 60;
 const SECONDS_PER_HOUR = 60 * SECONDS_PER_MINUTE;
-
-// Длительность занятия в секундах. Для незавершённого занятия считается до текущего момента.
-export function durationSeconds(session: StudySession, now = Date.now()): number {
-  const end = session.endedAt ? Date.parse(session.endedAt) : now;
-  return Math.max(0, Math.floor((end - Date.parse(session.startedAt)) / 1000));
-}
 
 // Часы идущего таймера в виде «ЧЧ:ММ:СС».
 export function formatClock(totalSeconds: number): string {

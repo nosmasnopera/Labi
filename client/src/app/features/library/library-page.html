@@ -60,6 +60,9 @@
           Загрузить
         </button>
       </div>
+      @if (errors()['form']; as error) {
+        <p class="notice field--wide" role="alert">{{ error }}</p>
+      }
     </div>
   </form>
 </section>
