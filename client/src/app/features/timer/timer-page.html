@@ -1,0 +1,72 @@
+<section class="card timer">
+  @if (activeSession(); as active) {
+    <p class="timer__label">Занятие идёт</p>
+    <p class="timer__clock">{{ formatClock(elapsedSeconds()) }}</p>
+    @if (active.note) {
+      <p class="timer__note">{{ active.note }}</p>
+    }
+    <button type="button" class="button button--stop" (click)="finish()" [disabled]="pending()">
+      Закончить
+    </button>
+  } @else {
+    <p class="timer__label">Нажмите «Начать», чтобы засечь время</p>
+    <p class="timer__clock">00:00:00</p>
+    <div class="timer__form">
+      <input
+        class="input"
+        type="text"
+        [(ngModel)]="note"
+        maxlength="100"
+        placeholder="Что будете изучать? (необязательно)"
+        aria-label="Что будете изучать"
+      />
+      <button type="button" class="button button--start" (click)="start()" [disabled]="pending()">
+        Начать
+      </button>
+    </div>
+  }
+</section>
+
+<section class="stats">
+  <div class="stat">
+    <span class="stat__value">{{ formatDuration(todaySeconds()) }}</span>
+    <span class="stat__name">сегодня</span>
+  </div>
+  <div class="stat">
+    <span class="stat__value">{{ formatDuration(totalSeconds()) }}</span>
+    <span class="stat__name">за всё время</span>
+  </div>
+</section>
+
+<section class="card">
+  <h2 class="card__title">История занятий</h2>
+  @if (sessions().length === 0) {
+    <p class="empty">Здесь появятся ваши занятия.</p>
+  } @else {
+    <ul class="list">
+      @for (session of sessions(); track session.id) {
+        <li class="list__item">
+          <div class="list__main">
+            <span class="list__title">{{ nameOf(session) }}</span>
+            <span class="list__meta">{{ formatDateTime(session.startedAt) }}</span>
+          </div>
+          <span class="list__aside">
+            @if (session.endedAt) {
+              {{ formatDuration(durationSeconds(session)) }}
+            } @else {
+              идёт сейчас
+            }
+          </span>
+          <button
+            type="button"
+            class="button button--ghost"
+            (click)="remove(session)"
+            [disabled]="pending()"
+          >
+            Удалить
+          </button>
+        </li>
+      }
+    </ul>
+  }
+</section>

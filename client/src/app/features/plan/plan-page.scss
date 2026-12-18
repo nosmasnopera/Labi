@@ -1,0 +1,100 @@
+.calendar__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 12px;
+}
+
+.calendar__header .card__title {
+  margin: 0;
+  text-transform: capitalize;
+}
+
+.calendar__controls {
+  display: flex;
+  gap: 4px;
+}
+
+.calendar__controls .button {
+  padding: 6px 14px;
+  font-size: 20px;
+  line-height: 1;
+}
+
+// Сетка: семь равных колонок — по одной на день недели.
+.calendar__grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 4px;
+}
+
+.calendar__weekday {
+  padding: 6px 0;
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 600;
+  text-align: center;
+}
+
+.calendar__day {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  min-height: 68px;
+  padding: 8px 4px;
+  border: 0;
+  border-radius: 10px;
+  font: inherit;
+  color: var(--text);
+  background: var(--surface);
+  cursor: pointer;
+}
+
+.calendar__day:hover {
+  background: var(--bg);
+}
+
+.calendar__day--outside {
+  color: #b4bccb;
+}
+
+.calendar__day--today .calendar__number {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  color: #fff;
+  background: var(--primary);
+}
+
+.calendar__day--selected {
+  outline: 2px solid var(--primary);
+  outline-offset: -2px;
+}
+
+.calendar__badge {
+  padding: 0 7px;
+  border-radius: 10px;
+  color: var(--start-dark);
+  background: #e3f3ec;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.plan-form {
+  display: flex;
+  gap: 8px;
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+}
+
+@media (max-width: 560px) {
+  .calendar__day {
+    min-height: 52px;
+  }
+}
