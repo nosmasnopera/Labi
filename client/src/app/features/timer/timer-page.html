@@ -1,5 +1,11 @@
+@if (error(); as message) {
+  <p class="notice" role="alert">{{ message }}</p>
+}
+
 <section class="card timer">
-  @if (activeSession(); as active) {
+  @if (!loaded()) {
+    <p class="empty">Загрузка…</p>
+  } @else if (activeSession(); as active) {
     <p class="timer__label">Занятие идёт</p>
     <p class="timer__clock">{{ formatClock(elapsedSeconds()) }}</p>
     @if (active.note) {
@@ -52,7 +58,7 @@
           </div>
           <span class="list__aside">
             @if (session.endedAt) {
-              {{ formatDuration(durationSeconds(session)) }}
+              {{ formatDuration(session.durationSeconds) }}
             } @else {
               идёт сейчас
             }
@@ -68,5 +74,15 @@
         </li>
       }
     </ul>
+    @if (hasMore()) {
+      <button
+        type="button"
+        class="button button--outline more"
+        (click)="loadMore()"
+        [disabled]="pending()"
+      >
+        Показать ещё
+      </button>
+    }
   }
 </section>

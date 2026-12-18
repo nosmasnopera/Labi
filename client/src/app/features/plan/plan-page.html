@@ -1,3 +1,7 @@
+@if (error(); as message) {
+  <p class="notice" role="alert">{{ message }}</p>
+}
+
 <section class="card">
   <div class="calendar__header">
     <h2 class="card__title">{{ monthTitle() }}</h2>

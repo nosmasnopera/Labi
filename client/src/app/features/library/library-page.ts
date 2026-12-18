@@ -1,14 +1,15 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { HttpErrorResponse } from '@angular/common/http';
+import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { Book, BookUpload } from '../../models';
 import {
   BOOK_EXTENSIONS,
   BookService,
-  FieldErrors,
   isReadable,
   validateBook,
 } from '../../services/book.service';
+import { FieldErrors, fieldErrorsOf } from '../../shared/api';
 import { formatDateTime, formatFileSize } from '../../shared/time';
 
 @Component({
@@ -17,7 +18,7 @@ import { formatDateTime, formatFileSize } from '../../shared/time';
   templateUrl: './library-page.html',
   styleUrl: './library-page.scss',
 })
-export class LibraryPage {
+export class LibraryPage implements OnInit {
   private readonly bookService = inject(BookService);
   private readonly router = inject(Router);
 
@@ -32,10 +33,14 @@ export class LibraryPage {
   protected readonly author = signal('');
   protected readonly file = signal<File | null>(null);
   protected readonly fileName = computed(() => this.file()?.name ?? 'Файл не выбран');
-  // Ошибки формы: имя поля → текст ошибки.
+  // Ошибки формы: имя поля → текст ошибки. Для общей ошибки используется ключ form.
   protected readonly errors = signal<FieldErrors>({});
-  // Уходит ли запрос к хранилищу прямо сейчас. Пока он идёт, кнопки заблокированы.
+  // Уходит ли запрос к серверу прямо сейчас. Пока он идёт, кнопки заблокированы.
   protected readonly pending = signal(false);
+
+  ngOnInit(): void {
+    this.bookService.load().subscribe({ error: (error) => this.fail(error) });
+  }
 
   protected onFileSelected(event: Event): void {
     const input = event.target as HTMLInputElement;
@@ -63,7 +68,7 @@ export class LibraryPage {
         this.author.set('');
         this.file.set(null);
       },
-      error: () => this.pending.set(false),
+      error: (error) => this.fail(error),
     });
   }
 
@@ -73,14 +78,23 @@ export class LibraryPage {
   }
 
   protected download(book: Book): void {
-    this.bookService.download(book);
+    this.bookService.download(book).subscribe({ error: (error) => this.fail(error) });
   }
 
   protected remove(book: Book): void {
     if (confirm(`Удалить книгу «${book.title}»?`)) {
       this.pending.set(true);
-      this.bookService.remove(book.id).subscribe(() => this.pending.set(false));
+      this.bookService.remove(book.id).subscribe({
+        next: () => this.pending.set(false),
+        error: (error) => this.fail(error),
+      });
     }
+  }
+
+  // Показывает ошибки с сервера: ошибки полей — у своего поля, остальные — под формой.
+  private fail(error: HttpErrorResponse): void {
+    this.pending.set(false);
+    this.errors.set(fieldErrorsOf(error));
   }
 
   protected readonly isReadable = isReadable;

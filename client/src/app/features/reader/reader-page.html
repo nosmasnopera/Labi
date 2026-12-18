@@ -10,7 +10,9 @@
     }
   </header>
 
-  @if (pdfUrl(); as url) {
+  @if (error(); as message) {
+    <p class="reader__notice" role="alert">{{ message }}</p>
+  } @else if (pdfUrl(); as url) {
     <iframe class="reader__frame" [src]="url" [title]="book()?.title"></iframe>
   } @else if (text(); as content) {
     <article class="reader__text">{{ content }}</article>

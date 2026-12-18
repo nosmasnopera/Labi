@@ -205,6 +205,16 @@ body {
   font-size: 14px;
 }
 
+// Сообщение об ошибке запроса к серверу.
+.notice {
+  margin: 0 0 20px;
+  padding: 12px 16px;
+  color: var(--danger);
+  background: #fef3f2;
+  border: 1px solid #fecdca;
+  border-radius: 10px;
+}
+
 // Списки занятий и книг.
 .list {
   margin: 0;
