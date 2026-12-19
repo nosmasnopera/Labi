@@ -1,0 +1,200 @@
+# CI/CD «Дневника учёбы» на GitHub Actions.
+#
+# Запускается на каждый push, pull request и вручную:
+# - backend — сборка и тесты API на подменах в памяти (без базы данных);
+# - frontend — тесты и production-сборка Angular-клиента;
+# - integration — схема и данные PostgreSQL, запуск API с настоящей базой;
+# - package — готовые сборки API и клиента как артефакты для выкладки (CD).
+#
+# Пароли и ключи берутся только из секретов репозитория:
+# Settings → Secrets and variables → Actions → POSTGRES_PASSWORD, JWT_KEY.
+
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    name: "API: сборка и тесты"
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 9.0.x
+
+      - name: Тесты API
+        run: dotnet test api/StudyTracker.sln --nologo --verbosity normal
+
+  frontend:
+    name: "Клиент: тесты и сборка"
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: client
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: client/package-lock.json
+
+      - name: Зависимости
+        run: npm ci
+
+      - name: Тесты клиента
+        run: npm test -- --watch=false
+
+      - name: Production-сборка клиента
+        run: npm run build
+
+  integration:
+    name: PostgreSQL и API вместе
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: study
+          POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
+          POSTGRES_DB: study_tracker
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U study -d study_tracker"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
+      JWT_KEY: ${{ secrets.JWT_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 9.0.x
+
+      - name: Проверка, что секреты заданы
+        run: |
+          if [ -z "$POSTGRES_PASSWORD" ]; then
+            echo "Не задан секрет POSTGRES_PASSWORD (Settings → Secrets and variables → Actions)" >&2
+            exit 1
+          fi
+          if [ -z "$JWT_KEY" ]; then
+            echo "Не задан секрет JWT_KEY (Settings → Secrets and variables → Actions)" >&2
+            exit 1
+          fi
+
+      - name: Схема и начальные данные PostgreSQL
+        env:
+          PGPASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
+        run: |
+          psql -h 127.0.0.1 -U study -d study_tracker -v ON_ERROR_STOP=1 \
+            -f api/db/01-schema.sql \
+            -f api/db/02-seed.sql \
+            -f api/db/03-users.sql
+
+      - name: Сборка API
+        run: dotnet build api/StudyTracker.Api/StudyTracker.Api.csproj --nologo
+
+      - name: Проверка API с настоящей базой
+        env:
+          ASPNETCORE_ENVIRONMENT: Development
+          ASPNETCORE_URLS: http://127.0.0.1:5080
+          ConnectionStrings__StudyTracker: "Host=127.0.0.1;Port=5432;Database=study_tracker;Username=study;Password=${{ secrets.POSTGRES_PASSWORD }}"
+          Jwt__Key: ${{ secrets.JWT_KEY }}
+        run: |
+          dotnet run --project api/StudyTracker.Api --no-build --no-launch-profile > /tmp/api.log 2>&1 &
+          API_PID=$!
+          trap 'kill $API_PID 2>/dev/null || true' EXIT
+
+          code="000"
+          for _ in $(seq 1 30); do
+            code=$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:5080/api/auth/me || true)
+            if [ "$code" = "401" ]; then break; fi
+            if ! kill -0 "$API_PID" 2>/dev/null; then
+              echo "API завершился при запуске:" >&2
+              cat /tmp/api.log >&2
+              exit 1
+            fi
+            sleep 1
+          done
+          if [ "$code" != "401" ]; then
+            echo "API не ответил за 30 секунд:" >&2
+            cat /tmp/api.log >&2
+            exit 1
+          fi
+
+          echo "1. Запрос без токена закрыт: 401"
+
+          LOGIN=$(curl -sf -X POST http://127.0.0.1:5080/api/auth/login \
+            -H 'Content-Type: application/json' \
+            -d '{"login":"demo","password":"demo123"}')
+          TOKEN=$(printf '%s' "$LOGIN" | python3 -c 'import json, sys; print(json.load(sys.stdin)["token"])')
+
+          ME=$(curl -sf http://127.0.0.1:5080/api/auth/me \
+            -H "Authorization: Bearer $TOKEN")
+          printf '%s' "$ME" | python3 -c '
+          import json, sys
+          user = json.load(sys.stdin)
+          assert user["login"] == "demo" and user["role"] == "user", user
+          '
+
+          BOOKS=$(curl -sf http://127.0.0.1:5080/api/books \
+            -H "Authorization: Bearer $TOKEN")
+          printf '%s' "$BOOKS" | python3 -c '
+          import json, sys
+          books = json.load(sys.stdin)
+          assert books["totalCount"] >= 5, books
+          '
+
+          echo "2. Вход demo, /api/auth/me и /api/books на настоящей базе — успешно"
+
+  package:
+    name: Артефакты для выкладки
+    needs: [backend, frontend, integration]
+    if: (github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 9.0.x
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: client/package-lock.json
+
+      - name: Публикация API
+        run: dotnet publish api/StudyTracker.Api/StudyTracker.Api.csproj -c Release --nologo -o publish/api
+
+      - name: Production-сборка клиента
+        working-directory: client
+        run: |
+          npm ci
+          npm run build
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: study-tracker-build
+          path: |
+            publish/api
+            client/dist/client
+          retention-days: 7
