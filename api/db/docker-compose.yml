@@ -1,0 +1,26 @@
+# База данных для разработки: PostgreSQL 17.
+# Запуск: docker compose up -d
+# Остановка и удаление данных: docker compose down -v
+#
+# Перед запуском скопируйте .env.example в .env и задайте в .env свой пароль.
+# Файл .env не попадает в git.
+#
+# Скрипты 01-schema.sql и 02-seed.sql выполняются один раз — при создании базы данных.
+# Чтобы выполнить их заново, удалите данные команды docker compose down -v и запустите контейнер снова.
+
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-study}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Задайте POSTGRES_PASSWORD в файле .env}
+      POSTGRES_DB: ${POSTGRES_DB:-study_tracker}
+    ports:
+      - "5432:5432"
+    volumes:
+      - db-data:/var/lib/postgresql/data
+      - ./01-schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+      - ./02-seed.sql:/docker-entrypoint-initdb.d/02-seed.sql:ro
+
+volumes:
+  db-data:

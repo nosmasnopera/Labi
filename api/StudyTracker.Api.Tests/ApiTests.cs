@@ -3,14 +3,35 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using StudyTracker.Api.Application;
+using StudyTracker.Api.Tests.Fakes;
 
 namespace StudyTracker.Api.Tests;
 
 /// <summary>Проверка API через настоящий HTTP-запрос: код ответа и его содержимое.</summary>
 public class ApiTests : IDisposable
 {
-    // Для каждого теста поднимается своё приложение с пустым хранилищем в памяти.
-    private readonly WebApplicationFactory<Program> factory = new();
+    // Для каждого теста поднимается своё приложение с демонстрационными данными в памяти.
+    // Хранилища заменены памятью, поэтому для тестов не нужна база данных.
+    private readonly WebApplicationFactory<Program> factory = new WebApplicationFactory<Program>()
+        .WithWebHostBuilder(builder =>
+        {
+            // Строка подключения нужна приложению при запуске, но в тестах база данных не используется.
+            builder.UseSetting("ConnectionStrings:StudyTracker", "Host=localhost");
+            builder.ConfigureTestServices(services =>
+            {
+                services.RemoveAll<IStudySessionRepository>();
+                services.RemoveAll<IBookRepository>();
+                services.RemoveAll<IPlanRepository>();
+                services.AddSingleton(InMemoryStore.WithDemoData(DateTime.UtcNow));
+                services.AddSingleton<IStudySessionRepository, InMemoryStudySessionRepository>();
+                services.AddSingleton<IBookRepository, InMemoryBookRepository>();
+                services.AddSingleton<IPlanRepository, InMemoryPlanRepository>();
+            });
+        });
     private readonly HttpClient client;
 
     public ApiTests()

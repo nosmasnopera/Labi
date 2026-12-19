@@ -1,7 +1,7 @@
 using System.Text;
 using StudyTracker.Api.Domain;
 
-namespace StudyTracker.Api.Infrastructure;
+namespace StudyTracker.Api.Tests.Fakes;
 
 /// <summary>
 /// Общая память заглушек хранилища: списки занятий, книг и записей плана.
@@ -17,7 +17,7 @@ public sealed class InMemoryStore
     public int NextBookId { get; set; } = 1;
     public int NextPlanEntryId { get; set; } = 1;
 
-    /// <summary>Хранилище с демонстрационными данными.</summary>
+    /// <summary>Память с демонстрационными данными: 5 книг, 6 занятий и 5 записей плана.</summary>
     public static InMemoryStore WithDemoData(DateTime now)
     {
         var store = new InMemoryStore();

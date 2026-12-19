@@ -1,9 +1,9 @@
 using StudyTracker.Api.Application;
 using StudyTracker.Api.Domain;
 
-namespace StudyTracker.Api.Infrastructure;
+namespace StudyTracker.Api.Tests.Fakes;
 
-/// <summary>Заглушка хранилища занятий: данные держатся в памяти приложения.</summary>
+/// <summary>Хранилище занятий в памяти — заменяет базу данных в тестах.</summary>
 public class InMemoryStudySessionRepository(InMemoryStore store) : IStudySessionRepository
 {
     public Task<PagedResult<StudySession>> GetPageAsync(PagedQuery query, CancellationToken cancellationToken)

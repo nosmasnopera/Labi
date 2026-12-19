@@ -2,7 +2,7 @@ using Microsoft.Extensions.Time.Testing;
 using StudyTracker.Api.Application;
 using StudyTracker.Api.Application.Contracts;
 using StudyTracker.Api.Domain;
-using StudyTracker.Api.Infrastructure;
+using StudyTracker.Api.Tests.Fakes;
 
 namespace StudyTracker.Api.Tests;
 
