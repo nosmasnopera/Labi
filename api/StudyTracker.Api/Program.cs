@@ -1,5 +1,7 @@
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.OpenApi;
+using Npgsql;
 using StudyTracker.Api.Application;
 using StudyTracker.Api.Hosting;
 using StudyTracker.Api.Infrastructure;
@@ -7,6 +9,11 @@ using Swashbuckle.AspNetCore.SwaggerGen;
 using Swashbuckle.AspNetCore.SwaggerUI;
 
 var builder = WebApplication.CreateBuilder(args);
+
+// Строка подключения к базе данных берётся из настроек приложения.
+// Её можно задать и переменной окружения ConnectionStrings__StudyTracker.
+var connectionString = builder.Configuration.GetConnectionString("StudyTracker")
+    ?? throw new InvalidOperationException("Не задана строка подключения к базе данных (ConnectionStrings:StudyTracker)");
 
 builder.Services.AddControllers();
 // Ответ на запрос, который не удалось разобрать, — тоже с перечнем полей.
@@ -19,11 +26,13 @@ builder.Services.AddExceptionHandler<ApiExceptionHandler>();
 
 builder.Services.AddSingleton(TimeProvider.System);
 
-// Заглушки хранилища: данные держатся в памяти приложения и пропадают при перезапуске.
-builder.Services.AddSingleton(InMemoryStore.WithDemoData(TimeProvider.System.GetUtcNow().UtcDateTime));
-builder.Services.AddSingleton<IStudySessionRepository, InMemoryStudySessionRepository>();
-builder.Services.AddSingleton<IBookRepository, InMemoryBookRepository>();
-builder.Services.AddSingleton<IPlanRepository, InMemoryPlanRepository>();
+// Хранилища работают с PostgreSQL: занятия и записи плана — через Entity Framework Core,
+// книги — запросами на чистом SQL.
+builder.Services.AddSingleton(NpgsqlDataSource.Create(connectionString));
+builder.Services.AddDbContext<StudyTrackerDbContext>(options => options.UseNpgsql(connectionString));
+builder.Services.AddScoped<IStudySessionRepository, StudySessionRepository>();
+builder.Services.AddScoped<IBookRepository, BookRepository>();
+builder.Services.AddScoped<IPlanRepository, PlanRepository>();
 
 builder.Services.AddScoped<StudySessionService>();
 builder.Services.AddScoped<BookService>();

@@ -1,9 +1,9 @@
 using StudyTracker.Api.Application;
 using StudyTracker.Api.Domain;
 
-namespace StudyTracker.Api.Infrastructure;
+namespace StudyTracker.Api.Tests.Fakes;
 
-/// <summary>Заглушка хранилища записей плана: данные держатся в памяти приложения.</summary>
+/// <summary>Хранилище записей плана в памяти — заменяет базу данных в тестах.</summary>
 public class InMemoryPlanRepository(InMemoryStore store) : IPlanRepository
 {
     public Task<PagedResult<PlanEntry>> GetPageAsync(DateOnly from, DateOnly to, PagedQuery query, CancellationToken cancellationToken)
