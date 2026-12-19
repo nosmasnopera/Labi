@@ -7,6 +7,8 @@ public class PlanEntry
 
     public int Id { get; set; }
 
+    /// <summary>Кому принадлежит запись.</summary>
+    public int UserId { get; set; }
     /// <summary>День, на который составлена запись.</summary>
     public DateOnly Date { get; set; }
 

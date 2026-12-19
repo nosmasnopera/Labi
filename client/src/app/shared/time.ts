@@ -30,6 +30,15 @@ export function formatDateTime(iso: string): string {
   });
 }
 
+// Дата в виде «17 декабря 2026 г.».
+export function formatDate(iso: string): string {
+  return new Date(iso).toLocaleDateString('ru-RU', {
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+  });
+}
+
 // Размер файла в виде «2,4 МБ».
 export function formatFileSize(bytes: number): string {
   if (bytes < 1024) return `${bytes} Б`;

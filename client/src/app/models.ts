@@ -47,6 +47,29 @@ export interface Book {
   uploadedAt: string;
 }
 
+// Пользователь, который вошёл в приложение.
+export interface User {
+  id: number;
+  login: string;
+  // Роль: user — обычный пользователь, admin — администратор.
+  role: string;
+}
+
+// Ответ сервера на вход и регистрацию.
+export interface AuthResult {
+  // Токен входа. Его клиент передаёт в каждом запросе.
+  token: string;
+  user: User;
+}
+
+// Пользователь со статистикой занятий — из списка для администратора.
+export interface UserSummary extends User {
+  // Дата и время регистрации в формате ISO.
+  registeredAt: string;
+  totalSeconds: number;
+  finishedCount: number;
+}
+
 // Данные формы загрузки книги.
 export interface BookUpload {
   title: string;

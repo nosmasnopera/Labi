@@ -9,14 +9,17 @@ namespace StudyTracker.Api.Tests;
 public class StudySessionServiceTests
 {
     private readonly FakeTimeProvider clock = new(new DateTime(2026, 12, 17, 10, 0, 0, DateTimeKind.Utc));
+    private const int UserId = 1;
+
     private readonly InMemoryStore store = new();
 
-    private StudySessionService CreateService()
+    private StudySessionService CreateService(int userId = UserId)
     {
         return new StudySessionService(
             new InMemoryStudySessionRepository(store),
             new InMemoryBookRepository(store),
-            clock);
+            clock,
+            new FakeCurrentUser(userId));
     }
 
     [Fact]
@@ -35,7 +38,7 @@ public class StudySessionServiceTests
     [Fact]
     public async Task Start_WithBook_SavesBookIdAndTitle()
     {
-        store.Books.Add(new Book { Id = 1, Title = "Учебник", Author = "Иванов", FileName = "book.pdf", ContentType = "application/pdf", Size = 10 });
+        store.Books.Add(new Book { Id = 1, UserId = UserId, Title = "Учебник", Author = "Иванов", FileName = "book.pdf", ContentType = "application/pdf", Size = 10 });
         var service = CreateService();
 
         var session = await service.StartAsync(new StartSessionRequest(null, 1), CancellationToken.None);
@@ -63,6 +66,33 @@ public class StudySessionServiceTests
 
         await Assert.ThrowsAsync<ConflictException>(
             () => service.StartAsync(new StartSessionRequest(null, null), CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task Start_SavesOwnerOfSession()
+    {
+        var service = CreateService();
+
+        await service.StartAsync(new StartSessionRequest(null, null), CancellationToken.None);
+
+        Assert.Equal(UserId, Assert.Single(store.Sessions).UserId);
+    }
+
+    [Fact]
+    public async Task GetActive_ForAnotherUser_DoesNotSeeSession()
+    {
+        await CreateService().StartAsync(new StartSessionRequest(null, null), CancellationToken.None);
+
+        Assert.Null(await CreateService(userId: 2).GetActiveAsync(CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task Finish_SessionOfAnotherUser_ThrowsNotFound()
+    {
+        var started = await CreateService().StartAsync(new StartSessionRequest(null, null), CancellationToken.None);
+
+        await Assert.ThrowsAsync<NotFoundException>(
+            () => CreateService(userId: 2).FinishAsync(started.Id, CancellationToken.None));
     }
 
     [Fact]

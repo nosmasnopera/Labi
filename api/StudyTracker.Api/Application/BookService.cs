@@ -4,16 +4,16 @@ using StudyTracker.Api.Domain;
 namespace StudyTracker.Api.Application;
 
 /// <summary>Сценарии работы с книгами: загрузка, скачивание, изменение сведений.</summary>
-public class BookService(IBookRepository books, TimeProvider clock)
+public class BookService(IBookRepository books, TimeProvider clock, ICurrentUser user)
 {
-    /// <summary>Список книг — одна страница.</summary>
+    /// <summary>Список книг пользователя — одна страница.</summary>
     public async Task<PagedResult<BookDto>> GetPageAsync(PagedQuery query, CancellationToken cancellationToken)
     {
-        var page = await books.GetPageAsync(query, cancellationToken);
+        var page = await books.GetPageAsync(user.Id, query, cancellationToken);
         return new PagedResult<BookDto>(page.Items.Select(BookDto.From).ToList(), page.Page, page.PageSize, page.TotalCount);
     }
 
-    /// <summary>Сведения о книге по идентификатору.</summary>
+    /// <summary>Сведения о книге пользователя по идентификатору.</summary>
     public async Task<BookDto> GetAsync(int id, CancellationToken cancellationToken)
     {
         return BookDto.From(await FindAsync(id, cancellationToken));
@@ -22,7 +22,7 @@ public class BookService(IBookRepository books, TimeProvider clock)
     /// <summary>Файл книги для скачивания и чтения.</summary>
     public async Task<BookFile> GetFileAsync(int id, CancellationToken cancellationToken)
     {
-        var book = await books.GetWithContentAsync(id, cancellationToken)
+        var book = await books.GetWithContentAsync(user.Id, id, cancellationToken)
             ?? throw new NotFoundException($"Книга #{id} не найдена");
         return new BookFile(book.FileName, book.ContentType, book.Content);
     }
@@ -36,6 +36,7 @@ public class BookService(IBookRepository books, TimeProvider clock)
         using var buffer = new MemoryStream();
         await upload.Content.CopyToAsync(buffer, cancellationToken);
         book.Content = buffer.ToArray();
+        book.UserId = user.Id;
 
         await books.AddAsync(book, cancellationToken);
         return BookDto.From(book);
@@ -57,9 +58,10 @@ public class BookService(IBookRepository books, TimeProvider clock)
         await books.DeleteAsync(book, cancellationToken);
     }
 
+    // Книга ищется только среди книг пользователя: чужие книги для него не существуют.
     private async Task<Book> FindAsync(int id, CancellationToken cancellationToken)
     {
-        return await books.GetByIdAsync(id, cancellationToken)
+        return await books.GetByIdAsync(user.Id, id, cancellationToken)
             ?? throw new NotFoundException($"Книга #{id} не найдена");
     }
 }

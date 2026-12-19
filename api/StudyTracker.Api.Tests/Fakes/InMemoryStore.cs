@@ -4,23 +4,44 @@ using StudyTracker.Api.Domain;
 namespace StudyTracker.Api.Tests.Fakes;
 
 /// <summary>
-/// Общая память заглушек хранилища: списки занятий, книг и записей плана.
+/// Общая память подмен хранилищ: пользователи, роли, занятия, книги и записи плана.
 /// </summary>
 public sealed class InMemoryStore
 {
+    public List<User> Users { get; } = [];
+
+    public List<Role> Roles { get; } = [new() { Id = 1, Name = Role.User }, new() { Id = 2, Name = Role.Admin }];
+
     public List<StudySession> Sessions { get; } = [];
     public List<Book> Books { get; } = [];
     public List<PlanEntry> PlanEntries { get; } = [];
 
     // Счётчики идентификаторов — как генераторы идентификаторов в базе данных.
+    public int NextUserId { get; set; } = 1;
     public int NextSessionId { get; set; } = 1;
     public int NextBookId { get; set; } = 1;
     public int NextPlanEntryId { get; set; } = 1;
+
+    /// <summary>Добавляет пользователя с логином, паролем и ролью. Вместо пароля сохраняется его хеш.</summary>
+    public User AddUser(string login, string password, string role, DateTime now)
+    {
+        var user = User.Create(login, password, now);
+        user.Id = NextUserId++;
+        user.Role = Roles.Single(item => item.Name == role);
+        user.RoleId = user.Role.Id;
+        Users.Add(user);
+        return user;
+    }
 
     /// <summary>Память с демонстрационными данными: 5 книг, 6 занятий и 5 записей плана.</summary>
     public static InMemoryStore WithDemoData(DateTime now)
     {
         var store = new InMemoryStore();
+
+        // Демонстрационные пользователи: demo — обычный пользователь, admin — администратор.
+        // Пароли — demo123 и admin123, как в начальных данных базы данных. Записи дневника принадлежат пользователю demo.
+        var demo = store.AddUser("demo", "demo123", Role.User, now);
+        store.AddUser("admin", "admin123", Role.Admin, now);
 
         // Демонстрационные книги — обычные тексты, их можно открыть в читалке.
         var books = new (string Title, string Author, string FileName, string Text)[]
@@ -49,6 +70,7 @@ public sealed class InMemoryStore
             var content = Encoding.UTF8.GetBytes(item.Text);
             var book = Book.Create(item.Title, item.Author, item.FileName, "text/plain", content.Length, now.AddDays(-10));
             book.Id = store.NextBookId++;
+            book.UserId = demo.Id;
             book.Content = content;
             store.Books.Add(book);
         }
@@ -69,6 +91,7 @@ public sealed class InMemoryStore
             store.Sessions.Add(new StudySession
             {
                 Id = store.NextSessionId++,
+                UserId = demo.Id,
                 Note = item.Note,
                 BookId = item.BookId,
                 StartedAt = startedAt,
@@ -87,7 +110,7 @@ public sealed class InMemoryStore
         };
         foreach (var item in plan)
         {
-            store.PlanEntries.Add(new PlanEntry { Id = store.NextPlanEntryId++, Date = today.AddDays(item.InDays), Text = item.Text });
+            store.PlanEntries.Add(new PlanEntry { Id = store.NextPlanEntryId++, UserId = demo.Id, Date = today.AddDays(item.InDays), Text = item.Text });
         }
 
         return store;

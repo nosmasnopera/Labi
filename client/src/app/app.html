@@ -1,11 +1,26 @@
 <div class="page">
   <header class="header">
     <span class="header__logo">Дневник учёбы</span>
-    <nav class="nav">
-      <a class="nav__link" routerLink="/timer" routerLinkActive="nav__link--active">Таймер</a>
-      <a class="nav__link" routerLink="/library" routerLinkActive="nav__link--active">Библиотека</a>
-      <a class="nav__link" routerLink="/plan" routerLinkActive="nav__link--active">План</a>
-    </nav>
+    @if (auth.user(); as user) {
+      <div class="header__session">
+        <nav class="nav">
+          <a class="nav__link" routerLink="/timer" routerLinkActive="nav__link--active">Таймер</a>
+          <a class="nav__link" routerLink="/library" routerLinkActive="nav__link--active">
+            Библиотека
+          </a>
+          <a class="nav__link" routerLink="/plan" routerLinkActive="nav__link--active">План</a>
+          @if (auth.isAdmin()) {
+            <a class="nav__link" routerLink="/admin" routerLinkActive="nav__link--active">
+              Пользователи
+            </a>
+          }
+        </nav>
+        <div class="account">
+          <span class="account__login">{{ user.login }}</span>
+          <button type="button" class="button button--outline" (click)="logout()">Выйти</button>
+        </div>
+      </div>
+    }
   </header>
 
   <main>

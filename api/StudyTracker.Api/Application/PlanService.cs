@@ -4,9 +4,9 @@ using StudyTracker.Api.Domain;
 namespace StudyTracker.Api.Application;
 
 /// <summary>Сценарии работы с планом: записи на дни месяца.</summary>
-public class PlanService(IPlanRepository plan)
+public class PlanService(IPlanRepository plan, ICurrentUser user)
 {
-    /// <summary>Записи за период — одна страница.</summary>
+    /// <summary>Записи пользователя за период — одна страница.</summary>
     public async Task<PagedResult<PlanEntryDto>> GetPageAsync(
         DateOnly? from,
         DateOnly? to,
@@ -19,11 +19,11 @@ public class PlanService(IPlanRepository plan)
         errors.ThrowIfAny();
         if (from > to) throw new ValidationException("to", "Конец периода не может быть раньше начала");
 
-        var page = await plan.GetPageAsync(from!.Value, to!.Value, query, cancellationToken);
+        var page = await plan.GetPageAsync(user.Id, from!.Value, to!.Value, query, cancellationToken);
         return new PagedResult<PlanEntryDto>(page.Items.Select(PlanEntryDto.From).ToList(), page.Page, page.PageSize, page.TotalCount);
     }
 
-    /// <summary>Одна запись по идентификатору.</summary>
+    /// <summary>Одна запись пользователя по идентификатору.</summary>
     public async Task<PlanEntryDto> GetAsync(int id, CancellationToken cancellationToken)
     {
         return PlanEntryDto.From(await FindAsync(id, cancellationToken));
@@ -35,6 +35,7 @@ public class PlanService(IPlanRepository plan)
         if (request.Date is null) throw new ValidationException("date", "Укажите день");
 
         var entry = PlanEntry.Create(request.Date.Value, request.Text);
+        entry.UserId = user.Id;
         await plan.AddAsync(entry, cancellationToken);
         return PlanEntryDto.From(entry);
     }
@@ -55,9 +56,10 @@ public class PlanService(IPlanRepository plan)
         await plan.DeleteAsync(entry, cancellationToken);
     }
 
+    // Запись ищется только среди записей пользователя: чужие записи для него не существуют.
     private async Task<PlanEntry> FindAsync(int id, CancellationToken cancellationToken)
     {
-        return await plan.GetByIdAsync(id, cancellationToken)
+        return await plan.GetByIdAsync(user.Id, id, cancellationToken)
             ?? throw new NotFoundException($"Запись плана #{id} не найдена");
     }
 }
