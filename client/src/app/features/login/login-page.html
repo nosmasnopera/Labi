@@ -1,0 +1,73 @@
+<div class="login">
+  <section class="card login__card">
+    <div class="login__tabs">
+      <button
+        type="button"
+        class="login__tab"
+        [class.login__tab--active]="!registering()"
+        (click)="switchTo(false)"
+      >
+        Вход
+      </button>
+      <button
+        type="button"
+        class="login__tab"
+        [class.login__tab--active]="registering()"
+        (click)="switchTo(true)"
+      >
+        Регистрация
+      </button>
+    </div>
+
+    <form (ngSubmit)="submit()">
+      <div class="field">
+        <label class="field__label" for="login">Логин</label>
+        <input
+          id="login"
+          name="login"
+          class="input"
+          type="text"
+          [(ngModel)]="login"
+          maxlength="32"
+          autocomplete="username"
+          [class.input--invalid]="errors()['login']"
+        />
+        @if (errors()['login']; as error) {
+          <span class="field__error">{{ error }}</span>
+        }
+      </div>
+
+      <div class="field">
+        <label class="field__label" for="password">Пароль</label>
+        <input
+          id="password"
+          name="password"
+          class="input"
+          type="password"
+          [(ngModel)]="password"
+          maxlength="100"
+          autocomplete="current-password"
+          [class.input--invalid]="errors()['password']"
+        />
+        @if (errors()['password']; as error) {
+          <span class="field__error">{{ error }}</span>
+        }
+      </div>
+
+      @if (errors()['form']; as error) {
+        <p class="notice" role="alert">{{ error }}</p>
+      }
+
+      <button class="button button--primary login__submit" type="submit" [disabled]="pending()">
+        {{ registering() ? 'Зарегистрироваться' : 'Войти' }}
+      </button>
+    </form>
+
+    @if (registering()) {
+      <p class="login__hint">
+        Логин — от 3 до 32 символов: латинские буквы, цифры, знак «_» или «-». Пароль — не меньше 6
+        символов.
+      </p>
+    }
+  </section>
+</div>

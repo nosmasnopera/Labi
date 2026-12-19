@@ -11,7 +11,10 @@ public class BookServiceTests
     private readonly FakeTimeProvider clock = new(new DateTime(2026, 12, 17, 10, 0, 0, DateTimeKind.Utc));
     private readonly InMemoryStore store = new();
 
-    private BookService CreateService() => new(new InMemoryBookRepository(store), clock);
+    private const int UserId = 1;
+
+    private BookService CreateService(int userId = UserId) =>
+        new(new InMemoryBookRepository(store), clock, new FakeCurrentUser(userId));
 
     private static BookUpload PdfUpload(string fileName = "book.pdf", byte[]? content = null)
     {
@@ -30,6 +33,26 @@ public class BookServiceTests
         Assert.Equal(4, book.Size);
         var file = await service.GetFileAsync(book.Id, CancellationToken.None);
         Assert.Equal(new byte[] { 1, 2, 3, 4 }, file.Content);
+    }
+
+    [Fact]
+    public async Task Upload_SavesOwnerOfBook()
+    {
+        var service = CreateService();
+
+        await service.UploadAsync("Учебник", "Иванов", PdfUpload(), CancellationToken.None);
+
+        Assert.Equal(UserId, Assert.Single(store.Books).UserId);
+    }
+
+    [Fact]
+    public async Task GetFile_BookOfAnotherUser_ThrowsNotFound()
+    {
+        var service = CreateService();
+        var book = await service.UploadAsync("Учебник", "Иванов", PdfUpload(), CancellationToken.None);
+
+        await Assert.ThrowsAsync<NotFoundException>(
+            () => CreateService(userId: 2).GetFileAsync(book.Id, CancellationToken.None));
     }
 
     [Fact]
@@ -93,13 +116,13 @@ public class BookServiceTests
     [Fact]
     public async Task Remove_ForgetsBookInSessions()
     {
-        store.Books.Add(new Book { Id = 1, Title = "Учебник", Author = "Иванов", FileName = "book.pdf", ContentType = "application/pdf", Size = 10 });
+        store.Books.Add(new Book { Id = 1, UserId = UserId, Title = "Учебник", Author = "Иванов", FileName = "book.pdf", ContentType = "application/pdf", Size = 10 });
         store.Sessions.Add(new StudySession { Id = 1, BookId = 1, StartedAt = clock.GetUtcNow().UtcDateTime, EndedAt = clock.GetUtcNow().UtcDateTime.AddMinutes(5) });
         var service = CreateService();
 
         await service.RemoveAsync(1, CancellationToken.None);
 
-        Assert.Empty(await new InMemoryBookRepository(store).GetTitlesAsync([1], CancellationToken.None));
+        Assert.Empty(await new InMemoryBookRepository(store).GetTitlesAsync(UserId, [1], CancellationToken.None));
         Assert.Null(store.Sessions[0].BookId);
     }
 

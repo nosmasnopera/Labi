@@ -13,7 +13,8 @@ public class PlanControllerTests
 {
     private static readonly DateOnly Day = new(2026, 12, 17);
 
-    private PlanController CreateController() => new(new PlanService(new InMemoryPlanRepository(new InMemoryStore())));
+    private PlanController CreateController() =>
+        new(new PlanService(new InMemoryPlanRepository(new InMemoryStore()), new FakeCurrentUser(1)));
 
     // Добавляет запись и возвращает её из ответа контроллера.
     private static async Task<PlanEntryDto> AddAsync(PlanController controller, DateOnly date, string text)

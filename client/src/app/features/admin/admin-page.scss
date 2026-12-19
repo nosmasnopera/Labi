@@ -1,0 +1,10 @@
+// Отметка администратора рядом с логином.
+.role {
+  margin-left: 8px;
+  padding: 2px 8px;
+  border-radius: 6px;
+  color: var(--primary-dark);
+  background: #eef0fb;
+  font-size: 13px;
+  font-weight: 600;
+}

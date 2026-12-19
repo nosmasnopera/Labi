@@ -19,7 +19,8 @@ public class BooksControllerTests
     private readonly FakeTimeProvider clock = new(new DateTime(2026, 12, 17, 10, 0, 0, DateTimeKind.Utc));
     private readonly InMemoryStore store = new();
 
-    private BooksController CreateController() => new(new BookService(new InMemoryBookRepository(store), clock));
+    private BooksController CreateController() =>
+        new(new BookService(new InMemoryBookRepository(store), clock, new FakeCurrentUser(1)));
 
     // Файл, который приходит в форме на странице библиотеки.
     private static IFormFile CreateFile(string fileName = "book.pdf", string contentType = "application/pdf")

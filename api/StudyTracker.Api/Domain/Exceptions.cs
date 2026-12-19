@@ -23,3 +23,6 @@ public sealed class NotFoundException(string message) : Exception(message);
 
 /// <summary>Запрос противоречит текущему состоянию данных.</summary>
 public sealed class ConflictException(string message) : Exception(message);
+
+/// <summary>Пользователь не вошёл в приложение или ввёл неверные данные для входа.</summary>
+public sealed class UnauthorizedException(string message) : Exception(message);

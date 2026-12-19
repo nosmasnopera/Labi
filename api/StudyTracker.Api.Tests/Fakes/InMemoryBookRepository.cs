@@ -6,26 +6,32 @@ namespace StudyTracker.Api.Tests.Fakes;
 /// <summary>Хранилище книг в памяти — заменяет базу данных в тестах.</summary>
 public class InMemoryBookRepository(InMemoryStore store) : IBookRepository
 {
-    public Task<PagedResult<Book>> GetPageAsync(PagedQuery query, CancellationToken cancellationToken)
+    // Книги одного пользователя: как в базе данных, каждый запрос выбирает только их.
+    private IEnumerable<Book> OfUser(int userId) => store.Books.Where(book => book.UserId == userId);
+
+    public Task<PagedResult<Book>> GetPageAsync(int userId, PagedQuery query, CancellationToken cancellationToken)
     {
-        var ordered = store.Books.OrderByDescending(book => book.UploadedAt).ToList();
+        var ordered = OfUser(userId).OrderByDescending(book => book.UploadedAt).ThenBy(book => book.Id).ToList();
         var items = ordered.Skip(query.Offset).Take(query.PageSize).ToList();
         return Task.FromResult(new PagedResult<Book>(items, query.Page, query.PageSize, ordered.Count));
     }
 
-    public Task<Book?> GetByIdAsync(int id, CancellationToken cancellationToken)
+    public Task<Book?> GetByIdAsync(int userId, int id, CancellationToken cancellationToken)
     {
-        return Task.FromResult(store.Books.FirstOrDefault(book => book.Id == id));
+        return Task.FromResult(OfUser(userId).FirstOrDefault(book => book.Id == id));
     }
 
-    public Task<Book?> GetWithContentAsync(int id, CancellationToken cancellationToken)
+    public Task<Book?> GetWithContentAsync(int userId, int id, CancellationToken cancellationToken)
     {
-        return Task.FromResult(store.Books.FirstOrDefault(book => book.Id == id));
+        return Task.FromResult(OfUser(userId).FirstOrDefault(book => book.Id == id));
     }
 
-    public Task<IReadOnlyDictionary<int, string>> GetTitlesAsync(IReadOnlyCollection<int> ids, CancellationToken cancellationToken)
+    public Task<IReadOnlyDictionary<int, string>> GetTitlesAsync(
+        int userId,
+        IReadOnlyCollection<int> ids,
+        CancellationToken cancellationToken)
     {
-        IReadOnlyDictionary<int, string> titles = store.Books
+        IReadOnlyDictionary<int, string> titles = OfUser(userId)
             .Where(book => ids.Contains(book.Id))
             .ToDictionary(book => book.Id, book => book.Title);
         return Task.FromResult(titles);
@@ -38,6 +44,7 @@ public class InMemoryBookRepository(InMemoryStore store) : IBookRepository
         return Task.CompletedTask;
     }
 
+    // Объект уже лежит в списке, поэтому менять в хранилище нечего.
     public Task UpdateAsync(Book book, CancellationToken cancellationToken) => Task.CompletedTask;
 
     public Task DeleteAsync(Book book, CancellationToken cancellationToken)
